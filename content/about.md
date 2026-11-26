@@ -16,7 +16,7 @@ Walkthroughlab is a study prototype for experiencing architectural spaces from t
 
 ### Environment
 
-Test environment prepared in Rhino. Sources and licences of its textures and of the statue model are still to be added here.
+A model of the Barcelona Pavilion (Ludwig Mies van der Rohe and Lilly Reich, 1929) by a university colleague, textured by futureradius, with test objects by futureradius. All rights reserved. Sources and licences of its textures and of the statue model are still to be added here.
 
 ### Sounds
 
@@ -25,6 +25,7 @@ All from [Freesound](https://freesound.org/). Licence: [CC0](https://creativecom
 - Ambient sound: [kesklinn_ambience](https://freesound.org/s/875300/) by Mihacappy
 - Hum: [Foley_Object_Fridge_Motor_Humming_Loop_Mono_NTG4](https://freesound.org/s/556369/) by Nox_Sound
 - Footsteps: [footsteps shoes walk hard floor stone patio](https://freesound.org/s/637555/) by kyles
+- Landing: [Landing On The Ground [5]](https://freesound.org/s/646664/) by SoundDesignForYou
 - Hinged door opening: [Wooden door open-close](https://freesound.org/s/125958/) by Ryding
 - Hinged door closing: [Door_Close_01](https://freesound.org/s/872998/) by SignatureSoundsOrg
 - Sliding doors: [Opening and closing elevator doors](https://freesound.org/s/723110/) by nomerodin1
@@ -38,4 +39,4 @@ All from [Freesound](https://freesound.org/). Licence: [CC0](https://creativecom
 - Ambient occlusion option ported from [Glamarye Fast Effects for ReShade](https://github.com/rj200/Glamarye_Fast_Effects_for_ReShade) by Robert Jessop ([rj200](https://github.com/rj200)), Copyright (c) 2021 Robert Jessop, [MIT licence](https://github.com/rj200/Glamarye_Fast_Effects_for_ReShade/blob/main/LICENSE)
 - Light baked with [Blender](https://www.blender.org/)
 
-Source code: [github.com/futureradius/walkthroughlab](https://github.com/futureradius/walkthroughlab)
+Source code: [github.com/futureradius/walkthroughlab](https://github.com/futureradius/walkthroughlab), [MIT licence](https://github.com/futureradius/walkthroughlab/blob/main/LICENSE)

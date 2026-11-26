@@ -65,4 +65,10 @@ A lamp in an elevator's car lights only the car, so its light travels with it.
 
 ## Information and credits
 
-The "i" button in the top-right corner opens a panel whose text is `content/about.md`. Edit that file to name sources and licences; ordinary Markdown works, and links open in a new tab.
+The "i" button in the top-right corner opens a panel whose text is `content/about.md`. Edit that file to name sources and licences; ordinary Markdown works, and links open in a new tab. Note a texture's, model's or sound's source and licence there as soon as it goes into an environment, while it is still known.
+
+## Licences
+
+- **The code** is under the [MIT licence](LICENSE): use it for anything, including commercially, as long as the copyright notice and licence text stay with it. That includes the placeholder props, grass and birds in `public/models/props/`, `scatter/` and `traffic/`, which the `scripts/placeholder-*.mjs` scripts make.
+- **The test environment** (`test-environment` and its copy `stress-copy` in `public/models/`, with their textures and light pictures) is **all rights reserved**, not under the MIT licence. It is a model of the Barcelona Pavilion by a university colleague, textured by futureradius, with test objects by futureradius, and some textures and a statue whose sources were not recorded. It is here for testing; please don't reuse it.
+- **The sky and the sounds** are other people's work under [CC0](https://creativecommons.org/publicdomain/zero/1.0/), credited in `content/about.md`.
