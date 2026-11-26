@@ -244,3 +244,20 @@ component. (#8)
   Blender, a clone of the repo, and `models-source/` copied over, since it
   isn't in git. Left out of the finish line because the main laptop has an
   NVIDIA card too. (#36)
+
+## Going public
+
+The author wants walkthroughlab to stay out of sight until everything in it
+is properly credited: the statue's and textures' sources found, and the
+colleague whose Barcelona Pavilion model the test environment is built on
+asked whether it may be public and how to be credited. (MIT licence chosen
+on 2026-11-26.)
+
+- **Getting found on Google.** The site doesn't show up in searches today.
+  Submitting it to Google Search Console tells Google it exists; a page
+  title and description written for search help it show up well.
+- **An overhaul of the GitHub page and the repo's structure**, for visitors
+  rather than for the author: a short description and topics on the repo, a
+  README that opens with what walkthroughlab is and a picture of it before
+  the author's instructions, and a look at whether the folders make sense to
+  someone arriving for the first time.
