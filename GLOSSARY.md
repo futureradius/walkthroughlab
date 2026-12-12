@@ -56,7 +56,7 @@ One of the appearances an environment can be seen in over the same architecture,
 _Avoid_: Version (one commit of the walkthrough), variant, style, theme
 
 **Config file**:
-The file an author writes beside an environment to give it the name viewers see while it loads, and to change how ambient occlusion and zoom work in it, overriding their usual values. Adding `?config` to a walkthrough's address opens a panel that changes the same values while walking and copies them for the config file.
+The file an author writes beside an environment to give it the name viewers see while it loads and the sky it is seen under, and to change how ambient occlusion, zoom and sound work in it, overriding their usual values. Adding `?config` to a walkthrough's address opens a panel that changes the same values while walking and copies them for the config file.
 _Avoid_: Settings file, preferences, options file
 
 **Viewpoint**:
@@ -68,7 +68,7 @@ The spot and direction where the viewpoint begins when a viewer opens an environ
 _Avoid_: Spawn point, start position, origin
 
 **Named view**:
-A spot and direction drawn like the start spot, on a layer such as `view-stairs`, that the walkthrough opens at with `?view=stairs`. The stops of the fixed route are named views.
+A spot and direction drawn like the start spot, on a layer such as `view-stairs`, that the walkthrough opens at with `?view=stairs`.
 _Avoid_: Bookmark, camera, viewpoint
 
 **Steering**:
@@ -116,12 +116,8 @@ A thing prepared once as its own small file and placed by hand wherever the auth
 _Avoid_: Asset, object, block, instance
 
 **Test environment**:
-The one environment where every part of the walkthrough is tried before the real building is modelled: the pavilion, an ordinary piece of architecture to walk through, with areas around it for things such as water, materials, an elevator and grass.
+The environment where a new part of the walkthrough can be tried apart from the real building: the pavilion, an ordinary piece of architecture to walk through, with areas around it for things such as water, materials, an elevator and grass. It is opened only on the author's laptop and never published.
 _Avoid_: Material test environment, sandbox, demo scene
-
-**Stress copy**:
-The finished test environment with its pavilion copied in Rhino, baked and walked on an old phone to show that the walkthrough holds at the size of the real building. It is never published, and thrown away afterwards.
-_Avoid_: Stress test, benchmark scene, load test
 
 ### Loading
 

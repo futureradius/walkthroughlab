@@ -226,6 +226,10 @@ component. (#8)
   wall appears while building grass or the first door.
 - **A one-command pipeline** from the Rhino model to the published walkthrough.
 - **A setup guide** for a new author.
+- **Credits per environment**: a credits file beside each environment, so
+  another author's environment brings its own credits into the information
+  panel. Today the one panel file is edited when the published environment
+  changes, as at the switch to the station (#45).
 - **Generating the collision mesh** instead of modelling it by hand.
 - **Seeing props in Rhino**: a Grasshopper script that finds the
   `models-source/props/` folder next to the model, reads each `prop-<name>`

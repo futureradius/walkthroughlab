@@ -1,4 +1,4 @@
-# Config file for the test environment
+# Config file for the station
 
 The walkthrough reads this file each time it opens the environment. To change
 a setting, change its value, save, and publish.
@@ -12,13 +12,26 @@ the browser's console and keeps its usual value too.
 Add `?config` to the walkthrough's address for a panel that changes these
 while walking and says what each one does. A section's "Copy for the config
 file" button copies its list with the panel's values, ready to paste over the
-one below. Only Ambient occlusion and Zoom can be set here, besides the name.
+one below. Only the name and the sky are read as the environment opens; the rest can
+also be changed in the panel.
 
 ## Environment
 
 The name viewers see while it loads, as "Loading into …".
 
-- name: Test Environment #1
+- name: U-Bahnstation Sallplatz
+
+The sky the station is seen under, and lit by where no lamp reaches: a sky
+`npm run optimize` has put in public/skies/. Left out, Golden Gate Hills.
+
+- sky: kloppenheim_07_puresky_4k
+
+## Sound
+
+No ambient sound: the street and the underground should sound different,
+by their placed sounds.
+
+- ambient: no
 
 ## Ambient occlusion
 

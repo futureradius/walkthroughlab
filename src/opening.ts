@@ -30,6 +30,8 @@ export interface EnvironmentAddress {
   prop: (name: string) => string;
   /** Where the file a traffic mark flies lies, by the mark's name, such as "birds". */
   traffic: (name: string) => string;
+  /** Where the files of the sky of this name lie, such as "kloppenheim_07_puresky_4k", for an environment whose config file names one. */
+  sky: (name: string) => SkyFiles;
   /** For testing, a spot to open at instead of the start spot: x and z on the floor plan, heading, and near which floor height. */
   at?: { x: number; z: number; heading: number; y?: number };
   /** From the link, a named view to open at instead of the start spot, by the name after `view-` on its layer. */
@@ -38,18 +40,31 @@ export interface EnvironmentAddress {
   sound?: "on" | "off" | "no-ambient";
 }
 
-/** The environment the link opens. */
-export const TEST_ENVIRONMENT = "test-environment";
+/** An environment's sky files: the small ones in the opening download, the sharp ones trailing. */
+export type SkyFiles = Pick<EnvironmentFiles, "smallSkyPicture" | "smallSkyLight" | "skyPicture" | "skyLight">;
 
-/** Where the files of the environment of this name lie, beside the page. */
+/** The environment a plain link opens. */
+export const PUBLISHED_ENVIRONMENT = "station";
+
+/** The sky of an environment whose config file names none. */
+export const USUAL_SKY = "golden_gate_hills_8k";
+
+/** Where the files of the sky of this name lie, beside the page, as `npm run optimize` made them. */
+function skyFilesOf(name: string): SkyFiles {
+  return {
+    smallSkyPicture: `${import.meta.env.BASE_URL}skies/${name}-small.jpg`,
+    smallSkyLight: `${import.meta.env.BASE_URL}skies/${name}-small.hdr`,
+    skyPicture: `${import.meta.env.BASE_URL}skies/${name}.jpg`,
+    skyLight: `${import.meta.env.BASE_URL}skies/${name}.hdr`,
+  };
+}
+
+/** Where the files of the environment of this name lie, beside the page, under the usual sky until its config file names another. */
 export function addressOf(name: string): EnvironmentAddress {
   return {
     files: {
       model: `${import.meta.env.BASE_URL}models/${name}.glb`,
-      smallSkyPicture: `${import.meta.env.BASE_URL}skies/golden_gate_hills_8k-small.jpg`,
-      smallSkyLight: `${import.meta.env.BASE_URL}skies/golden_gate_hills_8k-small.hdr`,
-      skyPicture: `${import.meta.env.BASE_URL}skies/golden_gate_hills_8k.jpg`,
-      skyLight: `${import.meta.env.BASE_URL}skies/golden_gate_hills_8k.hdr`,
+      ...skyFilesOf(USUAL_SKY),
       bakedLight: `${import.meta.env.BASE_URL}models/${name}-light-`,
     },
     config: `${import.meta.env.BASE_URL}models/${name}-config.md`,
@@ -57,6 +72,7 @@ export function addressOf(name: string): EnvironmentAddress {
     scatter: (name) => `${import.meta.env.BASE_URL}models/scatter/${name}.glb`,
     prop: (name) => `${import.meta.env.BASE_URL}models/props/${name}.glb`,
     traffic: (name) => `${import.meta.env.BASE_URL}models/traffic/${name}.glb`,
+    sky: skyFilesOf,
   };
 }
 
@@ -217,6 +233,12 @@ function nameOf(config: Config): string | undefined {
   return name === undefined || name === "" ? undefined : String(name);
 }
 
+/** The sky the environment's config file names, or none. */
+function skyOf(config: Config): string | undefined {
+  const sky = config.environment?.sky;
+  return sky === undefined || sky === "" ? undefined : String(sky);
+}
+
 /**
  * Download an environment's opening download into the scene and steer from
  * its start spot, with its config file's settings. Resolves once the viewer
@@ -241,7 +263,11 @@ export async function openEnvironment(
     configure(occlusionSections, read);
     return read;
   });
-  const loaded = await loadEnvironment(environment.files, renderer, downloads, onProgress);
+  // The config file names the sky, so the tiny file is waited for before the
+  // sky is fetched; without a sky named, the usual one.
+  const sky = skyOf(await config);
+  const files = sky === undefined ? environment.files : { ...environment.files, ...environment.sky(sky) };
+  const loaded = await loadEnvironment(files, renderer, downloads, onProgress);
   scene.add(loaded.visible);
   const faces = new Faces(loaded.visible);
   scene.background = loaded.skyPicture;
@@ -342,7 +368,7 @@ export async function openEnvironment(
   if (environment.sound) Object.assign(sounds.sound, { on: environment.sound !== "off", ambient: environment.sound === "on" });
   surfaces.apply(true);
   const swaying = props.flatMap(({ name, crowns }) => (crowns ? [{ name, crowns }] : []));
-  trail(environment, loaded.textures, loaded.finerTextures, steering, scatters, swaying, traffic, water, sounds, { renderer, scene, occlusion, downloads }).catch((error) =>
+  trail({ ...environment, files }, loaded.textures, loaded.finerTextures, steering, scatters, swaying, traffic, water, sounds, { renderer, scene, occlusion, downloads }).catch((error) =>
     console.error("The trailing download stopped, so what comes after the failure never arrives.", error),
   );
   return {

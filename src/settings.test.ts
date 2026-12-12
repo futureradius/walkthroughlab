@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import testEnvironmentConfig from "../public/models/test-environment-config.md?raw";
+import stationConfig from "../public/models/station-config.md?raw";
 import { COASTING } from "./coasting";
 import { WALKING } from "./motion";
 import { OCCLUSION, OCCLUSION_DESCRIBED } from "./occlusion";
@@ -180,8 +180,8 @@ describe("every section", () => {
     },
   );
 
-  it("can use everything the test environment's config file sets", () => {
-    const config = readConfig(testEnvironmentConfig);
+  it("can use everything the station's config file sets", () => {
+    const config = readConfig(stationConfig);
     for (const inFile of sections.filter((s) => s.inFile)) {
       expect(applyConfig(inFile, config[inFile.heading.toLowerCase()])).toEqual([]);
     }

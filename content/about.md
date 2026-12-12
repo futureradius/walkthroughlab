@@ -12,18 +12,16 @@ Walkthroughlab is a study prototype for experiencing architectural spaces from t
 
 ### Sky
 
-[Golden Gate Hills](https://polyhaven.com/a/golden_gate_hills) by Dimitrios Savva (photography) and Jarod Guest (processing), from Poly Haven. Licence: [CC0](https://polyhaven.com/license).
+[Kloppenheim 07 (Pure Sky)](https://polyhaven.com/a/kloppenheim_07_puresky) by Greg Zaal (original) and Jarod Guest (sky edits), from Poly Haven. Licence: [CC0](https://polyhaven.com/license).
 
 ### Environment
 
-A model of the Barcelona Pavilion (Ludwig Mies van der Rohe and Lilly Reich, 1929) by a university colleague, textured by futureradius, with test objects by futureradius. All rights reserved. Sources and licences of its textures and of the statue model are still to be added here.
+U-Bahnstation Sallplatz, a design for a subway station and its entrances, modelled by futureradius. All rights reserved.
 
 ### Sounds
 
 All from [Freesound](https://freesound.org/). Licence: [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 
-- Ambient sound: [kesklinn_ambience](https://freesound.org/s/875300/) by Mihacappy
-- Hum: [Foley_Object_Fridge_Motor_Humming_Loop_Mono_NTG4](https://freesound.org/s/556369/) by Nox_Sound
 - Footsteps: [footsteps shoes walk hard floor stone patio](https://freesound.org/s/637555/) by kyles
 - Landing: [Landing On The Ground [5]](https://freesound.org/s/646664/) by SoundDesignForYou
 - Hinged door opening: [Wooden door open-close](https://freesound.org/s/125958/) by Ryding

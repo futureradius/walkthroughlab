@@ -56,7 +56,7 @@ export interface Copy {
 /** Everything the marks of one model say. */
 export interface Marks<T> {
   start?: Start;
-  /** Named views, by the name after `view-`: spots to open at with `?view=<name>`, one for each stop of the fixed route (#34). */
+  /** Named views, by the name after `view-`: spots to open at with `?view=<name>` (#34). */
   views: Record<string, Start>;
   /** Every collision mesh layer: the still one and each moving part's piece. */
   collision: T[];

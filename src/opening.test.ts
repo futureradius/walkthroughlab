@@ -28,6 +28,7 @@ const ADDRESS: EnvironmentAddress = {
   scatter: (name) => `${name}.glb`,
   prop: (name) => `props/${name}.glb`,
   traffic: (name) => `traffic/${name}.glb`,
+  sky: (name) => ({ smallSkyPicture: `${name}-small.jpg`, smallSkyLight: `${name}-small.hdr`, skyPicture: `${name}.jpg`, skyLight: `${name}.hdr` }),
 };
 
 /** A square of floor 10 m across around the origin, 2 m up. */
@@ -174,6 +175,21 @@ describe("opening an environment", () => {
     const { opening, names } = open();
     await opening;
     expect(names).toEqual(["Test Environment #1"]);
+  });
+
+  it("opens under the sky the config file names, small first and sharp trailing", async () => {
+    serve(`${CONFIG}\n## Environment\n\n- sky: kloppenheim\n`);
+    const { opening } = open();
+    await opening;
+    await vi.waitFor(() => expect(loadSharpSky).toHaveBeenCalled());
+    expect(vi.mocked(loadEnvironment).mock.calls[0][0]).toMatchObject({ model: "model.glb", smallSkyPicture: "kloppenheim-small.jpg", smallSkyLight: "kloppenheim-small.hdr" });
+    expect(vi.mocked(loadSharpSky).mock.lastCall![0]).toMatchObject({ skyPicture: "kloppenheim.jpg", skyLight: "kloppenheim.hdr" });
+  });
+
+  it("opens under the usual sky when the config file names none", async () => {
+    const { opening } = open();
+    await opening;
+    expect(vi.mocked(loadEnvironment).mock.calls[0][0]).toBe(ADDRESS.files);
   });
 
   it("uses the config file's settings and reports those it cannot use", async () => {

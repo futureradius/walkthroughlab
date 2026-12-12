@@ -20,5 +20,5 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-This licence covers the code only. The test environment in public/models/ is
-not covered by it; see "Licences" in README.md.
+This licence covers the code only. The station in public/models/ is not
+covered by it; see "Licences" in README.md.
