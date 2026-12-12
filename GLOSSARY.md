@@ -160,8 +160,16 @@ Things that travel through an environment along fixed routes to make it busy, su
 _Avoid_: NPCs, vehicles, agents, crowd
 
 **Train**:
-Traffic that runs along a track line and that the viewer can board, made of sections joined by bendy joints so it can take curves.
+Traffic that runs along a track line and that the viewer can board: one or more units coupled one behind the other.
 _Avoid_: Tram, metro wagon, subway car, carriage
+
+**Unit**:
+One vehicle of a train, the same each time, with a driver's cab at both ends, made of sections joined by bendy joints so it can take curves. Viewers can walk through a unit, but not from one unit to the next.
+_Avoid_: Car, wagon, Triebwagen, multiple unit
+
+**Section**:
+One rigid body of a unit, riding the track line on its bogies, joined to the next section by a bendy joint the viewer can walk through.
+_Avoid_: Car, carriage, Wagenkasten, segment
 
 **Track line**:
 The one fine line an author draws for each track, which a train follows and from which the rails are built.
