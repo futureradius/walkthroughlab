@@ -56,7 +56,7 @@ One of the appearances an environment can be seen in over the same architecture,
 _Avoid_: Version (one commit of the walkthrough), variant, style, theme
 
 **Config file**:
-The file an author writes beside an environment to give it the name viewers see while it loads and the sky it is seen under, and to change how ambient occlusion, zoom and sound work in it, overriding their usual values. Adding `?config` to a walkthrough's address opens a panel that changes the same values while walking and copies them for the config file.
+The file an author writes beside an environment to give it the name viewers see while it loads and the sky it is seen under, and to change how ambient occlusion, zoom and sound work in it and how finely its light is baked, overriding their usual values. Adding `?config` to a walkthrough's address opens a panel that changes the same values while walking and copies them for the config file.
 _Avoid_: Settings file, preferences, options file
 
 **Viewpoint**:

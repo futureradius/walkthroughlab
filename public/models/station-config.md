@@ -33,6 +33,17 @@ by their placed sounds.
 
 - ambient: no
 
+## Baked light
+
+How finely and how thoroughly `npm run optimize` and `npm run bake` work
+out the light: centimetres a pixel (surfaces over 200 m² get pixels twice
+as large), light paths a pixel, and bounces off matt surfaces. Coarse while
+the station is designed; finer for the final bake.
+
+- detail: 50
+- samples: 256
+- bounces: 4
+
 ## Ambient occlusion
 
 - on: yes

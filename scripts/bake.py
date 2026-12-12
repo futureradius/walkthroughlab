@@ -14,7 +14,7 @@ SWAY = "sway-"
 # Pixels the light is spread past each surface's edge, so no dark seams show.
 MARGIN = 8
 
-model, sky, output, size, samples, strength = sys.argv[sys.argv.index("--") + 1 :]
+model, sky, output, size, samples, strength, bounces = sys.argv[sys.argv.index("--") + 1 :]
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=model)
@@ -22,6 +22,10 @@ scene = bpy.context.scene
 scene.render.engine = "CYCLES"
 scene.cycles.samples = int(samples)
 scene.cycles.use_denoising = True
+# How often light may bounce off matt surfaces, which is all a diffuse bake
+# follows; the total allowed must be at least as many.
+scene.cycles.diffuse_bounces = int(bounces)
+scene.cycles.max_bounces = max(scene.cycles.max_bounces, int(bounces))
 
 # Use the graphics card when Cycles can; otherwise it falls back to the processor.
 preferences = bpy.context.preferences.addons["cycles"].preferences

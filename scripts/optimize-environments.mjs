@@ -30,6 +30,7 @@ import { describeLamps, facingOf, fromRhino as fromRhinoGlow, lumenOf } from "..
 import { buttonOf, COLLISION_MESH, normalise, readMarks, swingOf } from "../src/marks.ts";
 import { readConfig } from "../src/settings.ts";
 import { lengthOf, OVERLAP, SOUND_FILE, writeLoop, writeOnce } from "./sound-files.mjs";
+import { bakedLightOf } from "./baked-light.mjs";
 
 const SOURCE = "models-source";
 const MODELS = "public/models";
@@ -1082,8 +1083,6 @@ function bakedPrimitives(document) {
 
 /** Width and height of each baked light picture, in pixels: SIZE in scripts/bake.mjs. */
 const PICTURE_SIZE = 2048;
-/** Metres each pixel of baked light covers (#27). */
-const PIXEL = 0.03;
 /** A single surface larger than this, in square metres, such as open ground, gets pixels twice as large (#27). */
 const BIG_SURFACE = 200;
 /** Pixels left between neighbouring patches, which the bake's margin fills, so light never bleeds across. */
@@ -1134,7 +1133,7 @@ function worldCorners(primitive, node) {
 
 /**
  * Lay out every baked surface in as many baked light pictures as it takes,
- * each PICTURE_SIZE across, at PIXEL metres a pixel, or twice that on big
+ * each PICTURE_SIZE across, at `pixel` metres a pixel, or twice that on big
  * surfaces, with PADDING between patches so light never bleeds from one into
  * the next (#27). A surface's patches may land in different pictures, so it
  * is split into one primitive per picture, and each material used in more
@@ -1142,7 +1141,7 @@ function worldCorners(primitive, node) {
  * holds its light: `lightPicture` in its extras, for the bake and the
  * walkthrough. Returns how many pictures there are.
  */
-function packBakedLight(document) {
+function packBakedLight(document, pixel) {
   unshareMeshes(document);
   const baked = bakedPrimitives(document);
   if (baked.length === 0) return 0;
@@ -1163,7 +1162,7 @@ function packBakedLight(document) {
     }
     atlas.addMesh(declaration);
   }
-  atlas.generate({}, { resolution: PICTURE_SIZE, texelsPerUnit: 1 / PIXEL, padding: PADDING, bilinear: true });
+  atlas.generate({}, { resolution: PICTURE_SIZE, texelsPerUnit: 1 / pixel, padding: PADDING, bilinear: true });
   const pictures = atlas.atlasCount;
   const copies = new Map();
   /** Each part laid out, and the picture its patches are in, to check once all are done. */
@@ -1471,11 +1470,13 @@ async function optimizeEnvironment(io, file, props, traffic, draft) {
   } else {
     // A second set of texture coordinates in which no two surfaces overlap, so
     // `npm run bake` can paint each one's light into the baked light pictures.
-    const pictures = packBakedLight(document);
+    // How fine, from the config file's Baked light section.
+    const { detail } = await bakedLightOf(configFile);
+    const pictures = packBakedLight(document, detail / 100);
     noteProps(placed);
     console.log(
       `${file}: baked light in ${pictures} picture${pictures === 1 ? "" : "s"} of ${PICTURE_SIZE} px, ` +
-        `${PIXEL * 100} cm a pixel, ${PIXEL * 200} cm on surfaces over ${BIG_SURFACE} m²`,
+        `${detail} cm a pixel, ${detail * 2} cm on surfaces over ${BIG_SURFACE} m²`,
     );
     const layout = layoutOf(document);
     await checkBakeFits(file, layout);

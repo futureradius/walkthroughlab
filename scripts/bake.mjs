@@ -7,6 +7,7 @@ import { existsSync } from "node:fs";
 import { copyFile, mkdir, readdir, readFile, rm, stat } from "node:fs/promises";
 import { join as joinPath, resolve } from "node:path";
 import sharp from "sharp";
+import { bakedLightOf } from "./baked-light.mjs";
 import { FloatType } from "three";
 import { EXRLoader } from "three/examples/jsm/loaders/EXRLoader.js";
 
@@ -20,8 +21,6 @@ const SKIES = "public/skies";
 const WORK = "models-source/baked";
 /** Width and height of the baked light picture, in pixels. */
 const SIZE = 2048;
-/** Light paths traced per pixel: more is smoother and slower. */
-const SAMPLES = 256;
 /** Must match SKY_EXPOSURE in optimize-environments.mjs. */
 const SKY_EXPOSURE = 1;
 /**
@@ -104,6 +103,10 @@ if (!existsSync(joinPath(WORK, environment))) {
   throw new Error(`${WORK}/${environment} is missing; run npm run optimize first.`);
 }
 
+// How thoroughly, from the config file's Baked light section.
+const { samples, bounces } = await bakedLightOf(joinPath(MODELS, environment.replace(".glb", "-config.md")));
+console.log(`bake: ${samples} samples a pixel, light bouncing up to ${bounces} times off matt surfaces`);
+
 const started = Date.now();
 const blender = spawnSync(
   findBlender(),
@@ -117,8 +120,9 @@ const blender = spawnSync(
     resolve(SKIES, sky),
     resolve(raw),
     String(SIZE),
-    String(SAMPLES),
+    String(samples),
     String(SKY_EXPOSURE),
+    String(bounces),
   ],
   { stdio: ["ignore", "pipe", "inherit"], encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
 );
