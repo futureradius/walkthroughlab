@@ -11,7 +11,8 @@
     "test": "vitest run",
     "optimize": "node scripts/optimize-environments.mjs",
     "bake": "node scripts/bake.mjs",
-    "screenshot": "node scripts/screenshot.mjs"
+    "screenshot": "node scripts/screenshot.mjs",
+    "floors": "node scripts/floors.mjs"
   },
   "dependencies": {
     "marked": "^18.1.0",
