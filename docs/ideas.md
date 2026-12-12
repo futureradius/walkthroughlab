@@ -26,6 +26,15 @@ up, it becomes an issue and leaves this log.
   of its line, perhaps changing from train to train. The TW 3000's display
   glows without text for now, since text needs a texture and a decision on
   what it says. (#46)
+- **A moving handrail on an escalator**, travelling with its steps. On the
+  finish line only the steps move; the handrail is still Rhino geometry,
+  since a smooth black band barely shows that it moves. (#48)
+- **Escalators that slow down when nobody is on them** and speed up as the
+  viewer steps on, as many real ones do. On the finish line an escalator
+  runs at one speed all the time. (#48)
+- **Escalators that change direction**, running up or down as they are
+  needed. On the finish line an escalator runs the way its escalator line
+  is drawn. (#48)
 
 ## Materials
 

@@ -151,6 +151,10 @@ _Avoid_: Wind animation, vertex animation, foliage motion
 Stairs whose steps move all the time, carrying the viewpoint up or down between floors. Unlike a moving part, it has no set positions.
 _Avoid_: Rolltreppe, moving stairs, travelator
 
+**Escalator line**:
+The line an author draws along an escalator's steps, the way they move, which its steps follow and along which it carries the viewpoint.
+_Avoid_: Step path, spline, escalator path
+
 **Traffic**:
 Things that travel through an environment along fixed routes to make it busy, such as birds, trains and cars. Viewers never steer them, though they can board a train.
 _Avoid_: NPCs, vehicles, agents, crowd
