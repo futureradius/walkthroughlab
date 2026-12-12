@@ -34,6 +34,7 @@ import { propSway, withSway, type PropCopy } from "./props";
 import { readConfig, type Config } from "./settings";
 import type { PlacedSound, SoundList } from "./sound";
 import { handsOwnLight } from "./sunlit";
+import { drafting } from "./draft-light.prototype";
 import { texturesOf } from "./textures";
 import { asWater } from "./water";
 /** Brightest light a baked light picture holds: LIGHT_RANGE in scripts/bake.mjs. */
@@ -518,7 +519,7 @@ export async function loadEnvironment(
     // The second set of texture coordinates, written by `npm run optimize`.
     each.channel = 1;
   }
-  const { shiny, glass, water } = prepareSurfaces(gltf.scene, bakedLight, anisotropy);
+  const { shiny, glass, water } = prepareSurfaces(gltf.scene, drafting ? [] : bakedLight, anisotropy);
 
   return {
     visible: gltf.scene,

@@ -14,6 +14,7 @@ import { onTap } from "./taps";
 import { addTuning } from "./tuning";
 import { waveCloths } from "./cloth";
 import { blow } from "./wind";
+import { draftLight } from "./draft-light.prototype";
 
 /** Old phones report pixel ratios of 3 or more; rendering that many pixels is the main cost. */
 const MAX_PIXEL_RATIO = 2;
@@ -115,6 +116,8 @@ const environment = {
 const { steering, faces, sections, warnings, wind, scatters, props, traffic, surfaces, water, doors, elevators, sounds } = await whileLoading(document.body, downloads, (onProgress, onName) =>
   openEnvironment(environment, { renderer, scene, occlusion, downloads }, onProgress, onName),
 );
+
+void draftLight(scene, camera);
 
 // Add ?config to the address for a panel that changes settings while walking.
 // Ambient occlusion's and zoom's start from those the environment's config
