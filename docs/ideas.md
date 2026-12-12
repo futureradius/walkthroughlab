@@ -22,6 +22,10 @@ up, it becomes an issue and leaves this log.
   openings, each leaf travelling its own distance. A sliding door on the
   finish line has one leaf, or two that part, marked by the sublayers
   `leaf-left` and `leaf-right`; more leaves need a way to name them. (#12)
+- **Readable text on a train's destination display**, such as the end stop
+  of its line, perhaps changing from train to train. The TW 3000's display
+  glows without text for now, since text needs a texture and a decision on
+  what it says. (#46)
 
 ## Materials
 
