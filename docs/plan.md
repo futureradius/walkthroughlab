@@ -5,6 +5,9 @@ From the end goal to the build order. Charted on the map (#8) between
 Words are used as `GLOSSARY.md` defines them. Good ideas that the finish line
 does not need are in `docs/ideas.md`.
 
+The finish line was reached on 2026-10-31. The work since 2026-12-12, the
+subway station that replaces the pavilion, is charted on its own map (#43).
+
 ## The end goal
 
 **The study question**: how convincing can an architectural walkthrough be when

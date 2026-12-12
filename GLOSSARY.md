@@ -20,6 +20,10 @@ _Avoid_: HDRI, skybox, environment map, backdrop
 The light and shadow computed once in advance for an environment under its sky and its lamps and stored with it, so a viewer's device only has to display it.
 _Avoid_: Lightmap, global illumination, GI
 
+**Draft light**:
+Plain light a viewer's device works out live from the sky and the sun's direction, without shadows, shown when an environment has not been baked, so an author can walk a change minutes after making it in Rhino. Baked light is the finished look.
+_Avoid_: Deploy mode, preview mode, realtime lighting, unlit mode
+
 **Lamp**:
 A surface of an environment whose material glows with a plain colour, set by the author in Rhino. It glows from its front only, the side its surface faces in Rhino: that side lights the environment through its baked light, and the viewer sees it glowing. Rhino's own lights are not lamps.
 _Avoid_: Light, light source, emitter, luminaire, emissive
@@ -43,6 +47,10 @@ _Avoid_: Admin, creator, uploader
 **Mark**:
 A layer name, or for water a material name, in the author's Rhino model that says what the things under it are, such as a door, a placed sound or the collision mesh. Lines drawn under a mark say where and which way: a hinge, a route, a start spot.
 _Avoid_: Tag, label, annotation, user text
+
+**Look**:
+One of the appearances an environment can be seen in over the same architecture, such as a photorealistic look and a bleached look, almost all white with its details kept.
+_Avoid_: Version (one commit of the walkthrough), variant, style, theme
 
 **Config file**:
 The file an author writes beside an environment to give it the name viewers see while it loads, and to change how ambient occlusion and zoom work in it, overriding their usual values. Adding `?config` to a walkthrough's address opens a panel that changes the same values while walking and copies them for the config file.
@@ -140,9 +148,29 @@ _Avoid_: Using "window" for the material
 The movement in place of soft things in the wind, such as grass, bushes, trees, curtains and flags, which never leave their spot.
 _Avoid_: Wind animation, vertex animation, foliage motion
 
+**Escalator**:
+Stairs whose steps move all the time, carrying the viewpoint up or down between floors. Unlike a moving part, it has no set positions.
+_Avoid_: Rolltreppe, moving stairs, travelator
+
 **Traffic**:
-Things that travel through an environment along fixed routes to make it busy, such as birds, metro wagons and cars. Viewers never steer them.
+Things that travel through an environment along fixed routes to make it busy, such as birds, trains and cars. Viewers never steer them, though they can board a train.
 _Avoid_: NPCs, vehicles, agents, crowd
+
+**Train**:
+Traffic that runs along a track line and that the viewer can board, made of sections joined by bendy joints so it can take curves.
+_Avoid_: Tram, metro wagon, subway car, carriage
+
+**Track line**:
+The one fine line an author draws for each track, which a train follows and from which the rails are built.
+_Avoid_: Spline, rail curve, path
+
+**Car**:
+A road vehicle in traffic, following road lines the author draws.
+_Avoid_: Vehicle, automobile; using "car" for a section of a train
+
+**Road line**:
+A line an author draws along a road for cars to follow.
+_Avoid_: Lane, spline, path
 
 **Flock**:
 Copies of one bird flying together round a loop the author draws, keeping their places about an unseen leader that follows the smoothed loop.

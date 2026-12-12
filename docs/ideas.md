@@ -9,8 +9,6 @@ up, it becomes an issue and leaves this log.
 
 - **Fountains, waterfalls and cascades.** Water on the finish line is still,
   with small moving waves; water that flows or falls is for later. (#11)
-- **Trains and cars as traffic**, and how an author sets them up in Rhino.
-  Birds are the only traffic on the finish line. (#11)
 - **Elevators with doors on more than one side**, opening only the car door
   facing that stop's floor door. On the finish line every car door opens at
   every stop. (#26)
