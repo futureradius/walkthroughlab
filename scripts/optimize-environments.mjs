@@ -1,9 +1,12 @@
 // Turns the raw files in models-source/ into the small files viewers download.
 // Rhino exports (.glb) go to public/models/, skies (.exr) to public/skies/.
 // Run with `npm run optimize`, or `npm run optimize -- <environment>` when
-// models-source/ holds more than one Rhino export.
+// models-source/ holds more than one Rhino export. Add `--draft` to make the
+// environment a draft (#44): no layout for a bake and no old light pictures,
+// so it shows draft light, the sky alone, until optimized plainly and baked.
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { join as joinPath } from "node:path";
 import { gzipSync } from "node:zlib";
 import { NodeIO, PropertyType } from "@gltf-transform/core";
@@ -1357,7 +1360,61 @@ const megabytes = async (path) =>
   `${((await stat(path)).size / 1024 / 1024).toFixed(2)} MB`;
 const renamed = (file, extension) => file.replace(/\.[^.]+$/, extension);
 
-async function optimizeEnvironment(io, file, props, traffic) {
+/**
+ * A fingerprint of the layout `npm run bake` paints into: every baked
+ * surface's shape, place, light coordinates and picture. Optimize leaves it
+ * beside the bake copy as `<name>.layout`, and the bake copies the one it
+ * baked to `<name>.baked`, so a later optimize can tell when the light
+ * pictures no longer fit the shapes.
+ */
+function layoutOf(document) {
+  const hash = createHash("sha1");
+  for (const node of document.getRoot().listNodes()) {
+    for (const primitive of node.getMesh()?.listPrimitives() ?? []) {
+      const light = primitive.getAttribute("TEXCOORD_1");
+      if (!light) continue;
+      hash.update(Float32Array.from(node.getWorldMatrix()));
+      hash.update(primitive.getAttribute("POSITION").getArray());
+      hash.update(light.getArray());
+      hash.update(String(primitive.getMaterial()?.getExtras().lightPicture ?? 0));
+    }
+  }
+  return hash.digest("hex");
+}
+
+/** The environment's baked light pictures in public/models/, such as `station-light-0.webp`. */
+function lightPicturesOf(file) {
+  const stem = renamed(file, "-light-");
+  return readdirSync(MODELS).filter((name) => name.startsWith(stem) && name.endsWith(".webp"));
+}
+
+/**
+ * For a draft, take away what a bake left: the light pictures, which no
+ * longer fit, and the bake's copy with its layout, so `npm run bake` asks
+ * for a plain optimize first.
+ */
+async function forgetBake(file) {
+  const pictures = lightPicturesOf(file);
+  for (const name of pictures) await rm(joinPath(MODELS, name));
+  for (const name of [file, renamed(file, ".layout"), renamed(file, ".baked")]) await rm(joinPath(BAKE_COPY, name), { force: true });
+  console.log(
+    `${file}: a draft, showing draft light${pictures.length > 0 ? `; its ${pictures.length} old light pictures are deleted` : ""}. ` +
+      `For the finished look, run npm run optimize -- ${renamed(file, "")} and then npm run bake.`,
+  );
+}
+
+/** Warn when the environment's light pictures were baked for another layout than the one just made. */
+async function checkBakeFits(file, layout) {
+  const baked = joinPath(BAKE_COPY, renamed(file, ".baked"));
+  if (lightPicturesOf(file).length === 0 || !existsSync(baked)) return;
+  if ((await readFile(baked, "utf8")).trim() === layout) return;
+  console.warn(
+    `${file}: the shapes changed since the last bake, so its light pictures no longer fit and would scramble the light. ` +
+      `Run npm run bake, or optimize with --draft to walk it in draft light.`,
+  );
+}
+
+async function optimizeEnvironment(io, file, props, traffic, draft) {
   const from = joinPath(SOURCE, file);
   const to = joinPath(MODELS, file);
   const document = await io.read(from);
@@ -1408,20 +1465,29 @@ async function optimizeEnvironment(io, file, props, traffic) {
   }
   listLamps(file, lamps);
   await document.transform(tidy());
-  // A second set of texture coordinates in which no two surfaces overlap, so
-  // `npm run bake` can paint each one's light into the baked light pictures.
-  const pictures = packBakedLight(document);
-  noteProps(placed);
-  console.log(
-    `${file}: baked light in ${pictures} picture${pictures === 1 ? "" : "s"} of ${PICTURE_SIZE} px, ` +
-      `${PIXEL * 100} cm a pixel, ${PIXEL * 200} cm on surfaces over ${BIG_SURFACE} m²`,
-  );
-  // Blender can't read compressed geometry, so the bake gets its own copy.
-  await mkdir(BAKE_COPY, { recursive: true });
-  const crowns = addCrowns(document, placed);
-  await io.write(joinPath(BAKE_COPY, file), document);
-  // Crowns arrive after the viewer can move, from props/, and probes are never seen.
-  for (const node of crowns) disposeTree(node);
+  if (draft) {
+    noteProps(placed);
+    await forgetBake(file);
+  } else {
+    // A second set of texture coordinates in which no two surfaces overlap, so
+    // `npm run bake` can paint each one's light into the baked light pictures.
+    const pictures = packBakedLight(document);
+    noteProps(placed);
+    console.log(
+      `${file}: baked light in ${pictures} picture${pictures === 1 ? "" : "s"} of ${PICTURE_SIZE} px, ` +
+        `${PIXEL * 100} cm a pixel, ${PIXEL * 200} cm on surfaces over ${BIG_SURFACE} m²`,
+    );
+    const layout = layoutOf(document);
+    await checkBakeFits(file, layout);
+    // Blender can't read compressed geometry, so the bake gets its own copy.
+    await mkdir(BAKE_COPY, { recursive: true });
+    const crowns = addCrowns(document, placed);
+    await io.write(joinPath(BAKE_COPY, file), document);
+    await writeFile(joinPath(BAKE_COPY, renamed(file, ".layout")), layout);
+    // Crowns arrive after the viewer can move, from props/.
+    for (const node of crowns) disposeTree(node);
+  }
+  // Probes are never seen.
   for (const { templates, placing } of placed) {
     for (const template of templates) disposeTree(template);
     for (const { probe } of placing) if (probe) disposeTree(probe);
@@ -1668,7 +1734,8 @@ await mkdir(SKIES, { recursive: true });
 const files = await readdir(SOURCE);
 const exports = files.filter((file) => file.endsWith(".glb"));
 const skies = files.filter((file) => file.endsWith(".exr"));
-const [named] = process.argv.slice(2);
+const draft = process.argv.includes("--draft");
+const [named] = process.argv.slice(2).filter((argument) => argument !== "--draft");
 const environments = named ? [`${named.replace(/.glb$/, "")}.glb`] : exports;
 if (environments.length > 1) {
   throw new Error(`${SOURCE}/ holds ${environments.length} Rhino exports; name one: npm run optimize -- <environment>`);
@@ -1681,7 +1748,7 @@ const traffic = await readTraffic(io);
 const scattered = new Set();
 let sounds = {};
 for (const file of environments) {
-  const optimized = await optimizeEnvironment(io, file, props, traffic);
+  const optimized = await optimizeEnvironment(io, file, props, traffic, draft);
   for (const name of optimized.scattered) scattered.add(name);
   sounds = optimized.sounds;
 }

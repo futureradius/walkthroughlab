@@ -4,7 +4,7 @@
 // public/models/ or public/skies/ hold more than one.
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, rm, stat } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, rm, stat } from "node:fs/promises";
 import { join as joinPath, resolve } from "node:path";
 import sharp from "sharp";
 import { FloatType } from "three";
@@ -143,6 +143,9 @@ for (; existsSync(raw.replace("{}", String(number))); number++) {
   bytes += (await stat(lightPicture(number))).size;
   await rm(raw.replace("{}", String(number)));
 }
+// Which layout these pictures fit, so a later optimize can tell when they no longer do.
+const layout = joinPath(WORK, environment.replace(".glb", ".layout"));
+if (existsSync(layout)) await copyFile(layout, joinPath(WORK, environment.replace(".glb", ".baked")));
 const minutes = ((Date.now() - started) / 60000).toFixed(1);
 console.log(
   `${environment} under ${sky}: ${number} light pictures, ${(bytes / 1024 / 1024).toFixed(2)} MB, baked in ${minutes} min`,

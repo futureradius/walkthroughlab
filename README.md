@@ -9,6 +9,8 @@ Walk through an architectural space in the browser: https://futureradius.github.
 
 4. Run `npm run bake`. It needs [Blender](https://www.blender.org/) installed and takes a few minutes: it computes the light and shadow the sky and the lamps cast on the environment and writes them as pictures next to the environment in `public/models/`, as many 2048 px pictures as the environment needs at 3 cm a pixel (#27). Run it again whenever the environment or its sky changes.
 
+   To walk a change minutes after making it in Rhino, skip the bake: `npm run optimize -- <environment> --draft` makes the environment a **draft**. It lays out no baked light and deletes the old light pictures, which no longer fit the changed shapes, so the environment shows draft light: the sky alone, from every side and without shadows. A plain `npm run optimize` and then `npm run bake` bring back the finished look. A plain optimize warns when the shapes have changed since the last bake, since the old light pictures would scramble the light.
+
 `models-source/` is not committed; `public/models/` and `public/skies/` are.
 
 ### Lamps
