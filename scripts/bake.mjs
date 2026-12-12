@@ -2,7 +2,8 @@
 // Blender in the background. Run `npm run optimize` first, then
 // `npm run bake`, or `npm run bake -- <environment> <sky>` when
 // public/models/ or public/skies/ hold more than one.
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { createInterface } from "node:readline";
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readdir, readFile, rm, stat } from "node:fs/promises";
 import { join as joinPath, resolve } from "node:path";
@@ -108,7 +109,7 @@ const { samples, bounces } = await bakedLightOf(joinPath(MODELS, environment.rep
 console.log(`bake: ${samples} samples a pixel, light bouncing up to ${bounces} times off matt surfaces`);
 
 const started = Date.now();
-const blender = spawnSync(
+const blender = spawn(
   findBlender(),
   [
     "--background",
@@ -124,15 +125,27 @@ const blender = spawnSync(
     String(SKY_EXPOSURE),
     String(bounces),
   ],
-  { stdio: ["ignore", "pipe", "inherit"], encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+  { stdio: ["ignore", "pipe", "inherit"] },
 );
-// Blender narrates every step; keep only what the bake script says.
-for (const line of blender.stdout?.split(/\r?\n/) ?? []) {
+// Stopping the bake stops Blender too; a hard stop that skips this leaves it
+// running, so say which process it is.
+const stopBlender = () => blender.kill();
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.once(signal, () => (stopBlender(), process.exit(1)));
+console.log(`bake: Blender is process ${blender.pid}; if the bake is stopped some other way, end that process too`);
+// Blender narrates every step; show what the bake script says as it says it,
+// and keep the last lines for when it fails.
+const last = [];
+createInterface({ input: blender.stdout }).on("line", (line) => {
   if (line.startsWith("bake:")) console.log(line);
-}
-if (blender.error) throw blender.error;
-if (blender.status !== 0 || !existsSync(raw.replace("{}", "0"))) {
-  console.error(blender.stdout?.split(/\r?\n/).slice(-30).join("\n"));
+  last.push(line);
+  if (last.length > 30) last.shift();
+});
+const status = await new Promise((done, failed) => {
+  blender.on("error", failed);
+  blender.on("close", done);
+});
+if (status !== 0 || !existsSync(raw.replace("{}", "0"))) {
+  console.error(last.join("\n"));
   throw new Error("Blender did not finish the bake.");
 }
 

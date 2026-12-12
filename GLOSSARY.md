@@ -28,7 +28,7 @@ An environment optimized with `--draft`: laid out for no bake and stripped of it
 _Avoid_: Deploy mode, preview mode, realtime lighting, unlit mode
 
 **Lamp**:
-A surface of an environment whose material glows with a plain colour, set by the author in Rhino. It glows from its front only, the side its surface faces in Rhino: that side lights the environment through its baked light, and the viewer sees it glowing. Rhino's own lights are not lamps.
+A surface whose material glows with a plain colour: in the environment, set by the author in Rhino, or in a prop, such as a lamp post's lantern, set in Blender and glowing wherever the prop is placed. It glows from its front only, the side its surface faces: that side lights the environment through its baked light, and the viewer sees it glowing. Rhino's own lights are not lamps.
 _Avoid_: Light, light source, emitter, luminaire, emissive
 
 **Ambient occlusion**:

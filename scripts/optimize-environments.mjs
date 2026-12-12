@@ -1710,6 +1710,14 @@ async function optimizeSky(file) {
   const light = joinPath(SKIES, renamed(file, ".hdr"));
   const smallPicture = joinPath(SKIES, renamed(file, "-small.jpg"));
   const smallLight = joinPath(SKIES, renamed(file, "-small.hdr"));
+  // A big sky takes a while to convert, so one whose files are newer than
+  // both it and this script is left as it is.
+  const made = [picture, light, smallPicture, smallLight];
+  const changed = Math.max(statSync(from).mtimeMs, statSync(new URL(import.meta.url)).mtimeMs);
+  if (made.every((path) => existsSync(path) && statSync(path).mtimeMs > changed)) {
+    console.log(`${file}: up to date in ${SKIES}/`);
+    return;
+  }
   const raw = await readFile(from);
   const { data, width, height } = new EXRLoader()
     .setDataType(FloatType)

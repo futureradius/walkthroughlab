@@ -41,7 +41,7 @@ for kind in ("OPTIX", "CUDA"):
             break
     except TypeError:
         continue
-print(f"bake: rendering on {scene.cycles.device}")
+print(f"bake: rendering on {scene.cycles.device}", flush=True)
 
 # The sky as the only light. three.js and Blender unroll a panorama half a
 # turn apart, hence the rotation.
@@ -78,7 +78,7 @@ for material in bpy.data.materials:
     surface = tree.nodes.new("ShaderNodeOutputMaterial")
     tree.links.new(see_through.outputs["BSDF"], surface.inputs["Surface"])
     glass += 1
-print(f"bake: {glass} glass materials let tinted light through")
+print(f"bake: {glass} glass materials let tinted light through", flush=True)
 
 # Metal is baked for its light only, so the walkthrough can dim its
 # reflections where little light reaches; a mirror-like surface would bake
@@ -96,7 +96,7 @@ for material in bpy.data.materials:
             material.node_tree.links.remove(link)
         metallic.default_value = 0
         metal += 1
-print(f"bake: {metal} metal materials baked for their light only")
+print(f"bake: {metal} metal materials baked for their light only", flush=True)
 # Enough for light to cross a row of panes, each a slab with two surfaces.
 scene.cycles.transparent_max_bounces = 32
 
@@ -127,7 +127,7 @@ for material in bpy.data.materials:
     tree.links.new(glow.outputs["Value"], strength)
     material.cycles.emission_sampling = "FRONT"
     lamps += 1
-print(f"bake: {lamps} lamp materials glow from their front")
+print(f"bake: {lamps} lamp materials glow from their front", flush=True)
 
 
 def under(thing, mark):
@@ -228,7 +228,7 @@ for car in [thing for thing in scene.objects if thing.get("walkthrough") == "car
         thing.light_linking.receiver_collection = receivers
     linked += len(glowing)
 if linked:
-    print(f"bake: {linked} objects with lamps in elevator cars light only their car")
+    print(f"bake: {linked} objects with lamps in elevator cars light only their car", flush=True)
 
 bpy.ops.object.select_all(action="DESELECT")
 for thing in targets:
@@ -237,6 +237,8 @@ bpy.context.view_layer.objects.active = targets[0]
 
 # Light arriving at each surface, direct and bounced, without the surface's
 # own colour: the walkthrough multiplies that back in.
+# Printed at once, not when Blender ends, so the bake's progress is seen live.
+print(f"bake: tracing the light now, the long part", flush=True)
 bpy.ops.object.bake(
     type="DIFFUSE",
     pass_filter={"DIRECT", "INDIRECT"},
@@ -248,4 +250,4 @@ for number, picture in sorted(pictures.items()):
     picture.filepath_raw = output.replace("{}", str(number))
     picture.file_format = "OPEN_EXR"
     picture.save()
-print(f"bake: painted {len(targets)} surfaces into {len(pictures)} pictures")
+print(f"bake: painted {len(targets)} surfaces into {len(pictures)} pictures", flush=True)
