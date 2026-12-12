@@ -21,7 +21,10 @@ The light and shadow computed once in advance for an environment under its sky a
 _Avoid_: Lightmap, global illumination, GI
 
 **Draft light**:
-Plain light a viewer's device works out live from the sky and the sun's direction, without shadows, shown when an environment has not been baked, so an author can walk a change minutes after making it in Rhino. Baked light is the finished look.
+The light of the sky alone, from every side and without shadows, that a viewer's device works out live for an environment with no bake, such as a draft, so an author can walk a change minutes after making it in Rhino. Baked light is the finished look.
+
+**Draft**:
+An environment optimized with `--draft`: laid out for no bake and stripped of its old light pictures, so it shows draft light until optimized plainly and baked again.
 _Avoid_: Deploy mode, preview mode, realtime lighting, unlit mode
 
 **Lamp**:
