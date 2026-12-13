@@ -112,7 +112,7 @@ const environment = {
     ? { at: { x: atX, z: atZ, heading: ((bearing || 0) * Math.PI) / 180, y: Number.isFinite(atHeight) ? atHeight : undefined } }
     : {}),
 };
-const { steering, faces, sections, warnings, wind, scatters, props, traffic, surfaces, water, doors, elevators, sounds } = await whileLoading(document.body, downloads, (onProgress, onName) =>
+const { steering, faces, sections, warnings, wind, scatters, props, traffic, surfaces, water, doors, elevators, escalators, sounds } = await whileLoading(document.body, downloads, (onProgress, onName) =>
   openEnvironment(environment, { renderer, scene, occlusion, downloads }, onProgress, onName),
 );
 
@@ -166,11 +166,12 @@ renderer.setAnimationLoop((now) => {
   previous = now;
 
   const readings = { knob: joystick.knob, keys: keyboard.keys };
-  // Doors and elevators move first, carrying or pushing the viewer, so the
-  // view is worked out from where the car already is this frame: a frame
-  // behind, the car jitters against the eyes as it rides.
+  // Doors, elevators and escalators move first, carrying or pushing the
+  // viewer, so the view is worked out from where the car already is this
+  // frame: a frame behind, the car jitters against the eyes as it rides.
   doors.update(seconds);
   elevators.update(seconds);
+  escalators.update(seconds);
   steering.reducedMotion = accessibility.reducedMotion;
   const view = steering.step(readings, seconds, screenSize());
   camera.position.set(view.x, view.y, view.z);

@@ -216,6 +216,38 @@ describe("traffic loops", () => {
   });
 });
 
+describe("escalators", () => {
+  // Flat in the lower hall, up the slope, flat in the upper hall.
+  const up: Point[] = [[0, -0.2, 0], [2, 0, 0], [12, 6, 0], [14, 6, 0], [16, 5.8, 0]];
+  const slopes = () => surfaces("collision mesh");
+
+  it("reads each escalator line in order, the way its steps move", () => {
+    const down = [...up].reverse();
+    const marks = readMarks(model(layer("escalator-main", { lines: [up, down], layers: [slopes()] })));
+    expect(marks.warnings).toEqual([]);
+    expect(marks.parts[0]).toMatchObject({ kind: "escalator", name: "main", lines: [up, down] });
+  });
+
+  it("keeps its slopes out of what is seen, as a collision mesh", () => {
+    const marks = readMarks(model(layer("escalator-main", { lines: [up], layers: [slopes()] })));
+    expect(marks.collision).toContain("collision mesh");
+    expect(marks.collision).toHaveLength(2);
+  });
+
+  it("warns about an escalator layer without lines or slopes, and skips a line with no length", () => {
+    const marks = readMarks(model(layer("escalator-main", { lines: [[[1, 0, 1], [1, 0, 1]]] })));
+    expect(marks.parts[0].lines).toEqual([]);
+    expect(marks.warnings).toHaveLength(2);
+    expect(marks.warnings.join(" ")).toMatch(/no length/);
+    expect(marks.warnings.join(" ")).toMatch(/carry no one/);
+  });
+
+  it("warns about layers inside it other than its collision mesh", () => {
+    const marks = readMarks(model(layer("escalator-main", { lines: [up], layers: [slopes(), surfaces("model")] })));
+    expect(marks.warnings).toEqual(["escalator-main › model: is not read here, so its things stay still."]);
+  });
+});
+
 describe("placed sounds", () => {
   it("reads a sound layer with an object or a line on it", () => {
     const marks = readMarks(model(layer("sound-hum", { surfaces: 1 }), layer("sound-birdsong", { lines: [flat([0, 0], [1, 0])] })));

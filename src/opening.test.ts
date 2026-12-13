@@ -28,6 +28,7 @@ const ADDRESS: EnvironmentAddress = {
   scatter: (name) => `${name}.glb`,
   prop: (name) => `props/${name}.glb`,
   traffic: (name) => `traffic/${name}.glb`,
+  escalator: (name) => `escalator/${name}.glb`,
   sky: (name) => ({ smallSkyPicture: `${name}-small.jpg`, smallSkyLight: `${name}-small.hdr`, skyPicture: `${name}.jpg`, skyLight: `${name}.hdr` }),
 };
 
@@ -97,6 +98,7 @@ function environment(start = { x: 1, y: 2, z: -2, heading: 0.5 }): Environment {
     cloths: [],
     props: [],
     traffic: [],
+    escalators: [],
     doors: [],
     elevators: [],
     sounds: {},

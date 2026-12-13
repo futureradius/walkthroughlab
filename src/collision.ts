@@ -48,7 +48,7 @@ function isFloor(t: Triangle): boolean {
 }
 
 /** Height of a floor triangle at a spot on the floor plan, if it covers it. */
-function heightOn(t: Triangle, x: number, z: number): number | undefined {
+export function heightOn(t: Triangle, x: number, z: number): number | undefined {
   const d = (t[5] - t[8]) * (t[0] - t[6]) + (t[6] - t[3]) * (t[2] - t[8]);
   if (d === 0) return undefined;
   const u = ((t[5] - t[8]) * (x - t[6]) + (t[6] - t[3]) * (z - t[8])) / d;

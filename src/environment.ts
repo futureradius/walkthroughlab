@@ -27,6 +27,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import type { Downloads } from "./download";
 import type { DoorMotion, Leaf } from "./doors";
 import type { ElevatorParts } from "./elevators";
+import type { EscalatorParts } from "./escalators";
 import { COLLISION_MESH, normalise, type Point, type Start } from "./marks";
 import { prepareCloth, withCloth, type ClothNote } from "./cloth";
 import { withReliefAndShine, type Shiny } from "./materials";
@@ -106,6 +107,8 @@ export interface Environment {
   doors: { motion: DoorMotion; leaves: Leaf[] }[];
   /** Each elevator: its route, car, doors and buttons, their collision meshes kept out of `collision`. */
   elevators: ElevatorParts[];
+  /** Each escalator layer: its escalator lines, the probes along them, and its slopes, kept out of `collision` (#48). */
+  escalators: EscalatorParts[];
   /** Every sound the environment plays, by name, and each placed sound mark's spots (#33). */
   sounds: SoundList;
   placedSounds: PlacedSound[];
@@ -463,7 +466,9 @@ export async function loadEnvironment(
   const placedSounds: PlacedSound[] = [];
   const doorLayers: Object3D[] = [];
   const elevatorLayers: Object3D[] = [];
+  const escalatorLayers: Object3D[] = [];
   gltf.scene.traverse((object) => {
+    if (object.userData.walkthrough === "escalator") escalatorLayers.push(object);
     if (object.userData.walkthrough === "door") doorLayers.push(object);
     if (object.userData.walkthrough === "elevator") elevatorLayers.push(object);
     if (object.userData.walkthrough === "scatter") scatter.push({ name: object.userData.scatter, layer: object });
@@ -477,9 +482,9 @@ export async function loadEnvironment(
     if (object.userData.walkthrough === COLLISION_MESH) collisionLayers.push(object);
     else if (object instanceof Line) lines.push(object);
   });
-  // A door's collision mesh moves with it, so it stays out of the still one.
-  // Doors' and elevators' collision meshes move with them, so they stay out of the still one.
-  const movers = [...doorLayers, ...elevatorLayers];
+  // Doors' and elevators' collision meshes move with them, so they stay out
+  // of the still one; so do escalators' slopes, which carry whoever stands on them.
+  const movers = [...doorLayers, ...elevatorLayers, ...escalatorLayers];
   const moves = (object: Object3D) => movers.some((mover) => mover !== object && isInside(object, mover));
   const doors = doorLayers.map(doorOf);
   const elevators = elevatorLayers.map((layer): ElevatorParts => {
@@ -498,6 +503,11 @@ export async function loadEnvironment(
       floorDoors: doorsIn(layer).map((door) => ({ stop: door.userData.stop as number, ...doorOf(door) })),
       buttons,
     };
+  });
+  const escalators = escalatorLayers.map((layer): EscalatorParts => {
+    const slopes = childNamed(layer, COLLISION_MESH);
+    const { escalator: name, lines = [], probes = [] } = layer.userData;
+    return { name, lines, probes, slopes: slopes ? trianglesOf(slopes) : new Float32Array() };
   });
   const still = collisionLayers.filter((layer) => !moves(layer));
   if (still.length === 0) {
@@ -539,6 +549,7 @@ export async function loadEnvironment(
     placedSounds,
     doors,
     elevators,
+    escalators,
     shiny,
     glass,
     water,

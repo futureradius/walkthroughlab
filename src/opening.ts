@@ -2,6 +2,7 @@ import type { Raycaster, Scene, Texture, WebGLRenderer } from "three";
 import { BODY, collisionMesh } from "./collision";
 import { Door, DOOR_DESCRIBED, HINGED_DOOR, SLIDING_DOOR } from "./doors";
 import { buttonUnder, Elevator, ELEVATOR, ELEVATOR_DESCRIBED } from "./elevators";
+import { ESCALATOR_DESCRIBED, Escalators, stepOf } from "./escalators";
 import type { Downloads } from "./download";
 import { LAYERS, loadConfig, loadEnvironment, loadModel, loadSharpSky, type EnvironmentFiles } from "./environment";
 import { MATERIALS_DESCRIBED, Surfaces } from "./materials";
@@ -30,6 +31,8 @@ export interface EnvironmentAddress {
   prop: (name: string) => string;
   /** Where the file a traffic mark flies lies, by the mark's name, such as "birds". */
   traffic: (name: string) => string;
+  /** Where the step an escalator mark's steps are copies of lies, by the mark's name. */
+  escalator: (name: string) => string;
   /** Where the files of the sky of this name lie, such as "kloppenheim_07_puresky_4k", for an environment whose config file names one. */
   sky: (name: string) => SkyFiles;
   /** For testing, a spot to open at instead of the start spot: x and z on the floor plan, heading, and near which floor height. */
@@ -72,6 +75,7 @@ export function addressOf(name: string): EnvironmentAddress {
     scatter: (name) => `${import.meta.env.BASE_URL}models/scatter/${name}.glb`,
     prop: (name) => `${import.meta.env.BASE_URL}models/props/${name}.glb`,
     traffic: (name) => `${import.meta.env.BASE_URL}models/traffic/${name}.glb`,
+    escalator: (name) => `${import.meta.env.BASE_URL}models/escalator/${name}.glb`,
     sky: skyFilesOf,
   };
 }
@@ -111,6 +115,8 @@ export interface Opened {
   doors: { update(seconds: number): void };
   /** Elevators: move them on every frame, after steering, and tell them of taps. */
   elevators: { update(seconds: number): void; tap(raycaster: Raycaster): void };
+  /** Escalators' steps, and the viewer they carry; move them on every frame, before steering. */
+  escalators: { update(seconds: number): void };
   /** Everything the viewer hears; `update` it every frame, after steering. */
   sounds: Sounds;
 }
@@ -147,6 +153,7 @@ async function trail(
   scatters: { name: string; scatter: Scatter }[],
   swaying: { name: string; crowns: Crowns }[],
   traffic: { name: string; flocks: Flocks }[],
+  escalators: { name: string; escalators: Escalators }[],
   water: Water,
   sounds: Sounds,
   { renderer, scene, occlusion, downloads }: Walkthrough,
@@ -157,6 +164,14 @@ async function trail(
   await awaited("ambient occlusion", occlusion?.ready() ?? Promise.resolve());
   // Made here rather than downloaded; flat until then.
   water.grow();
+  // Big and near where viewers go, so first of the things that arrive whole.
+  for (const { name, escalators: each } of escalators) {
+    try {
+      each.grow(stepOf(await awaited(`escalator-${name}'s step`, loadModel(environment.escalator(name), downloads))));
+    } catch (error) {
+      console.warn(`The steps of escalator-${name} could not be drawn.`, error);
+    }
+  }
   for (const { name, scatter } of scatters) {
     try {
       scatter.grow(tuftOf(await awaited(`the ${name}`, loadModel(environment.scatter(name), downloads))));
@@ -297,9 +312,16 @@ export async function openEnvironment(
     elevator.onArrive = () => sounds.once("elevator-arrive", from(), lifting);
     elevator.onDoors = (opening, at) => sounds.once(`door-sliding-${opening ? "open" : "close"}`, at, sliding);
   }
+  // Escalators' steps ride once their file arrives; their slopes carry from the start (#48).
+  const escalators = loaded.escalators.map((parts) => {
+    const each = new Escalators(parts, loaded.bakedLight, LAYERS.sway);
+    scene.add(each.group);
+    return { name: parts.name, escalators: each };
+  });
   const collision = collisionMesh(loaded.collision, BODY, () => [
     ...doors.flatMap((door) => door.walls()),
     ...elevators.flatMap((elevator) => elevator.triangles()),
+    ...escalators.flatMap(({ escalators: each }) => each.slopes),
   ]);
   const { terrain, floorAt } = collision;
   if (!loaded.start) {
@@ -343,6 +365,7 @@ export async function openEnvironment(
   if (kinds.has("hinged")) sections.push(section("door-hinged", hinged, DOOR_DESCRIBED, true));
   if (kinds.has("sliding") || elevators.length > 0) sections.push(section("door-sliding", sliding, DOOR_DESCRIBED, true));
   if (elevators.length > 0) sections.push(section("elevator", lifting, ELEVATOR_DESCRIBED, true));
+  for (const { name, escalators: each } of escalators) sections.push(section(`escalator-${name}`, each.settings, ESCALATOR_DESCRIBED, true));
   sections.push(
     section("Materials", surfaces.settings, MATERIALS_DESCRIBED, true),
     section("Wind", wind, WIND_DESCRIBED, true),
@@ -368,7 +391,7 @@ export async function openEnvironment(
   if (environment.sound) Object.assign(sounds.sound, { on: environment.sound !== "off", ambient: environment.sound === "on" });
   surfaces.apply(true);
   const swaying = props.flatMap(({ name, crowns }) => (crowns ? [{ name, crowns }] : []));
-  trail({ ...environment, files }, loaded.textures, loaded.finerTextures, steering, scatters, swaying, traffic, water, sounds, { renderer, scene, occlusion, downloads }).catch((error) =>
+  trail({ ...environment, files }, loaded.textures, loaded.finerTextures, steering, scatters, swaying, traffic, escalators, water, sounds, { renderer, scene, occlusion, downloads }).catch((error) =>
     console.error("The trailing download stopped, so what comes after the failure never arrives.", error),
   );
   return {
@@ -410,6 +433,11 @@ export async function openEnvironment(
           const button = buttonUnder(raycaster, scene, elevator.pressable);
           if (button) elevator.press(button);
         }
+      },
+    },
+    escalators: {
+      update: (seconds) => {
+        for (const { escalators: each } of escalators) each.update(seconds, collision, steering);
       },
     },
     sounds,

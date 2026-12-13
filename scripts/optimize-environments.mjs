@@ -47,6 +47,9 @@ const PROPS = joinPath(MODELS, "props");
 /** Traffic, such as a bird, prepared in Blender, beside the environment (#32). */
 const TRAFFIC_SOURCE = joinPath(SOURCE, "traffic");
 const TRAFFIC = joinPath(MODELS, "traffic");
+/** The step each escalator mark's steps are copies of, prepared in Blender, beside the environment (#48). */
+const ESCALATOR_SOURCE = joinPath(SOURCE, "escalator");
+const ESCALATOR = joinPath(MODELS, "escalator");
 /** The environment's own sounds, beside it: its ambient sound, its placed sounds, and any put in place of a default (#33). */
 const SOUNDS_SOURCE = joinPath(SOURCE, "sounds");
 const SOUNDS = joinPath(MODELS, "sounds");
@@ -68,6 +71,16 @@ const BEND = 0.06;
 const PROBE_SIZE = 0.4;
 /** How far above the top of its crown a light probe lies, likewise. */
 const PROBE_ABOVE = 0.2;
+/** Fewest pixels across a light probe, so a coarse bake still paints it rather than dropping it. */
+const PROBE_PIXELS = 4;
+/** Most metres between neighbouring light probes along an escalator line (#47). */
+const PROBE_SPACING = 2;
+/** How far above an escalator line its light probes lie, in metres: over the steps, and above the floor where the line dips under it. */
+const PROBE_ABOVE_LINE = 0.5;
+/** How far, in metres, the middle of a step's top front edge may be from its origin before the author is told. */
+const STEP_ORIGIN_LEEWAY = 0.02;
+/** A step deeper or shallower than this, front to back in metres, is probably turned the wrong way or at the wrong size. */
+const STEP_DEPTHS = [0.25, 0.6];
 /** Longest side of any texture, in pixels. */
 const MAX_TEXTURE_SIZE = 512;
 const WEBP_QUALITY = 70;
@@ -435,7 +448,7 @@ function layersOf(nodes) {
  * collision meshes, where the viewer starts, and the warnings, which the
  * ?config panel lists.
  */
-function markEnvironment(document, file, traffic) {
+function markEnvironment(document, file, traffic, steps) {
   const scene = document.getRoot().listScenes()[0];
   const marks = readMarks(layersOf(scene.listChildren()));
   for (const warning of marks.warnings) console.warn(`${file}: ${warning}`);
@@ -464,6 +477,16 @@ function markEnvironment(document, file, traffic) {
     if (kind !== "traffic") continue;
     layer.node.setExtras({ ...layer.node.getExtras(), walkthrough: "traffic", traffic: name, loops });
     const said = traffic.has(name) ? traffic.get(name).warnings : [`${path}: there is no ${TRAFFIC_SOURCE}/${name}.glb to fly round its loops.`];
+    for (const warning of said) {
+      marks.warnings.push(warning);
+      console.warn(`${file}: ${warning}`);
+    }
+  }
+  // An escalator's steps are copies of escalator/<name>.glb riding each line on its layer (#48).
+  for (const { kind, name, path, layer, lines } of marks.parts) {
+    if (kind !== "escalator") continue;
+    layer.node.setExtras({ ...layer.node.getExtras(), walkthrough: "escalator", escalator: name, lines });
+    const said = steps.has(name) ? steps.get(name).warnings : [`${path}: there is no ${ESCALATOR_SOURCE}/${name}.glb for its steps.`];
     for (const warning of said) {
       marks.warnings.push(warning);
       console.warn(`${file}: ${warning}`);
@@ -933,8 +956,8 @@ function disposeTree(node) {
 }
 
 /** A small square facing up at a spot, which the bake lights like any surface and viewers never see. */
-function probeAt(document, material, [x, y, z]) {
-  const h = PROBE_SIZE / 2;
+function probeAt(document, material, [x, y, z], size = PROBE_SIZE) {
+  const h = size / 2;
   const buffer = document.getRoot().listBuffers()[0];
   const accessor = (type, array) => document.createAccessor().setType(type).setArray(array).setBuffer(buffer);
   const primitive = document
@@ -1021,16 +1044,8 @@ function placeProps(document, marks, props, config) {
 function noteProps(placed) {
   for (const { prop, layer, placing } of placed) {
     for (const { probe, note } of placing) {
-      const [primitive] = probe?.getMesh().listPrimitives() ?? [];
-      const light = primitive?.getAttribute("TEXCOORD_1");
-      if (!light) continue;
-      const spot = [0, 0];
-      for (let i = 0, uv = []; i < light.getCount(); i++) {
-        light.getElement(i, uv);
-        spot[0] += uv[0] / light.getCount();
-        spot[1] += uv[1] / light.getCount();
-      }
-      note.probe = { picture: primitive.getMaterial().getExtras().lightPicture ?? 0, spot };
+      const spot = probe && spotOf(probe);
+      if (spot) note.probe = spot;
     }
     layer.node.setExtras({
       ...layer.node.getExtras(),
@@ -1039,6 +1054,69 @@ function noteProps(placed) {
       sways: prop.crown !== undefined,
       copies: placing.map(({ note }) => note),
     });
+  }
+}
+
+/** Where a light probe lies in the baked light once it is laid out: its picture, and the middle of its patch. */
+function spotOf(probe) {
+  const [primitive] = probe.getMesh().listPrimitives();
+  const light = primitive?.getAttribute("TEXCOORD_1");
+  if (!light) return undefined;
+  const spot = [0, 0];
+  for (let i = 0, uv = []; i < light.getCount(); i++) {
+    light.getElement(i, uv);
+    spot[0] += uv[0] / light.getCount();
+    spot[1] += uv[1] / light.getCount();
+  }
+  return { picture: primitive.getMaterial().getExtras().lightPicture ?? 0, spot };
+}
+
+/** The point `along` metres down a polyline. */
+function pointAlong(line, along) {
+  for (let i = 1; i < line.length; i++) {
+    const leg = Math.hypot(...[0, 1, 2].map((k) => line[i][k] - line[i - 1][k]));
+    if (along <= leg || i === line.length - 1) {
+      const share = leg === 0 ? 0 : Math.min(1, along / leg);
+      return [0, 1, 2].map((k) => line[i - 1][k] + (line[i][k] - line[i - 1][k]) * share);
+    }
+    along -= leg;
+  }
+  return [...line[0]];
+}
+
+/**
+ * Lay a line of light probes along each escalator line, evenly from its start
+ * to its end, at most PROBE_SPACING apart and PROBE_ABOVE_LINE above it,
+ * which the bake lights and the steps take their light from (#47, #48).
+ * `side` is how wide each probe is, in metres.
+ */
+function placeEscalatorProbes(document, marks, side) {
+  const placed = [];
+  let material;
+  for (const { kind, layer, lines } of marks.parts) {
+    if (kind !== "escalator" || lines.length === 0) continue;
+    material ??= document.createMaterial("light probe").setRoughnessFactor(1).setMetallicFactor(0);
+    const probes = lines.map((line) => {
+      let length = 0;
+      for (let i = 1; i < line.length; i++) length += Math.hypot(...[0, 1, 2].map((k) => line[i][k] - line[i - 1][k]));
+      const count = Math.max(1, Math.ceil(length / PROBE_SPACING));
+      return Array.from({ length: count + 1 }, (_, i) => {
+        const [x, y, z] = pointAlong(line, (length * i) / count);
+        const probe = probeAt(document, material, [x, y + PROBE_ABOVE_LINE, z], side);
+        layer.node.addChild(probe);
+        return probe;
+      });
+    });
+    placed.push({ layer, probes });
+  }
+  return placed;
+}
+
+/** Note on each escalator layer where the probes along each of its lines lie in the baked light, once it is laid out. */
+function noteEscalators(placed) {
+  for (const { layer, probes } of placed) {
+    const spots = probes.map((line) => line.map(spotOf));
+    layer.node.setExtras({ ...layer.node.getExtras(), probes: spots.map((line) => (line.every(Boolean) ? line : null)) });
   }
 }
 
@@ -1413,7 +1491,7 @@ async function checkBakeFits(file, layout) {
   );
 }
 
-async function optimizeEnvironment(io, file, props, traffic, draft) {
+async function optimizeEnvironment(io, file, props, traffic, steps, draft) {
   const from = joinPath(SOURCE, file);
   const to = joinPath(MODELS, file);
   const document = await io.read(from);
@@ -1441,7 +1519,7 @@ async function optimizeEnvironment(io, file, props, traffic, draft) {
   );
   const finer = await finerPictures(document);
   await compressTextures(document);
-  const marks = markEnvironment(document, file, traffic);
+  const marks = markEnvironment(document, file, traffic, steps);
   marks.warnings.push(...said);
   const sounds = writeSounds(marks, (text) => {
     marks.warnings.push(text);
@@ -1463,6 +1541,9 @@ async function optimizeEnvironment(io, file, props, traffic, draft) {
     }
   }
   listLamps(file, lamps);
+  // How fine the baked light is, from the config file's Baked light section.
+  const { detail } = await bakedLightOf(configFile);
+  const escalatorProbes = draft ? [] : placeEscalatorProbes(document, marks, Math.max(PROBE_SIZE, (PROBE_PIXELS * detail) / 100));
   await document.transform(tidy());
   if (draft) {
     noteProps(placed);
@@ -1470,10 +1551,9 @@ async function optimizeEnvironment(io, file, props, traffic, draft) {
   } else {
     // A second set of texture coordinates in which no two surfaces overlap, so
     // `npm run bake` can paint each one's light into the baked light pictures.
-    // How fine, from the config file's Baked light section.
-    const { detail } = await bakedLightOf(configFile);
     const pictures = packBakedLight(document, detail / 100);
     noteProps(placed);
+    noteEscalators(escalatorProbes);
     console.log(
       `${file}: baked light in ${pictures} picture${pictures === 1 ? "" : "s"} of ${PICTURE_SIZE} px, ` +
         `${detail} cm a pixel, ${detail * 2} cm on surfaces over ${BIG_SURFACE} m²`,
@@ -1493,13 +1573,18 @@ async function optimizeEnvironment(io, file, props, traffic, draft) {
     for (const template of templates) disposeTree(template);
     for (const { probe } of placing) if (probe) disposeTree(probe);
   }
+  for (const { probes } of escalatorProbes) for (const line of probes) line.forEach(disposeTree);
   await document.transform(tidy());
   const textures = await sendTexturesAhead(document, file, finer);
   // Geometry stored compressed, a few times smaller (#23).
   await document.transform(meshopt({ encoder: MeshoptEncoder, level: "medium" }));
   await io.write(to, document);
   console.log(`${file}: ${await megabytes(from)} -> ${await megabytes(to)}, and ${textures.sharp} textures in the trailing download, ${textures.finer} of them with a finer picture`);
-  return { scattered: marks.parts.filter(({ kind }) => kind === "scatter").map(({ name }) => name), sounds };
+  return {
+    scattered: marks.parts.filter(({ kind }) => kind === "scatter").map(({ name }) => name),
+    escalators: marks.parts.filter(({ kind }) => kind === "escalator").map(({ name }) => name),
+    sounds,
+  };
 }
 
 /** Bytes a file takes on the wire: GitHub Pages compresses all but pictures. */
@@ -1581,7 +1666,7 @@ async function reportBudget(environment, sky, sounds) {
       joinPath(SKIES, renamed(sky, "-small.jpg")),
       joinPath(SKIES, renamed(sky, "-small.hdr")),
     ]));
-  const scattered = [SCATTER, PROPS, TRAFFIC, joinPath(MODELS, renamed(environment, TEXTURES_FOLDER))].flatMap((folder) =>
+  const scattered = [SCATTER, PROPS, TRAFFIC, ESCALATOR, joinPath(MODELS, renamed(environment, TEXTURES_FOLDER))].flatMap((folder) =>
     existsSync(folder) ? readdirSync(folder).map((file) => joinPath(folder, file)) : [],
   );
   const sound = await megabytes(Object.values(sounds).map(({ file }) => joinPath("public", file)));
@@ -1681,6 +1766,60 @@ async function writeTraffic(io, traffic) {
 }
 
 /**
+ * Read each escalator step in models-source/escalator/ (#48): its materials
+ * and textures treated as a prop's, compressed like the environment, ready to
+ * write. Its origin should be the middle of the front edge of its top, the
+ * point that rides the escalator line, with its front facing what Blender's
+ * Front view looks at; optimize says when it seems not to be.
+ */
+async function readSteps(io) {
+  const steps = new Map();
+  if (!existsSync(ESCALATOR_SOURCE)) return steps;
+  for (const file of (await readdir(ESCALATOR_SOURCE)).filter((name) => name.endsWith(".glb"))) {
+    const name = normalise(file.replace(/.glb$/, ""));
+    const document = await io.read(joinPath(ESCALATOR_SOURCE, file));
+    // Blender writes a glow's colour as it lights, unlike Rhino.
+    const warnings = simplifyMaterials(document, { fromRhino: false }).map((text) => `escalator/${file}: ${text}`);
+    await flattenTextures(document, `escalator/${file}`);
+    await document.transform(dedup(), weld(), prune());
+    await compressTextures(document);
+    const { min, max } = getBounds(document.getRoot().listScenes()[0]);
+    const away = Math.hypot((min[0] + max[0]) / 2, max[1], max[2]);
+    if (away > STEP_ORIGIN_LEEWAY) {
+      warnings.push(`escalator/${file}: the middle of its top front edge is ${(away * 100).toFixed(0)} cm from its origin, so its steps ride that far off the escalator line; move it so the origin is there, see docs/escalators.md.`);
+    }
+    const depth = max[2] - min[2];
+    if (depth < STEP_DEPTHS[0] || depth > STEP_DEPTHS[1]) {
+      warnings.push(`escalator/${file}: it is ${depth.toFixed(2)} m deep from front to back, which spaces its steps that far apart; is its front facing Blender's Front view, at real size?`);
+    }
+    for (const warning of warnings) console.warn(warning);
+    await document.transform(prune({ keepAttributes: true }), meshopt({ encoder: MeshoptEncoder, level: "medium" }));
+    steps.set(name, { file, document, warnings });
+  }
+  return steps;
+}
+
+/**
+ * Write the step of each escalator mark the environment has, for the
+ * walkthrough to download first of all the things that arrive whole.
+ * Only those, so a file left in models-source/escalator/ is never published
+ * by mistake; any left from marks that are gone are removed.
+ */
+async function writeSteps(io, steps, marked) {
+  await mkdir(ESCALATOR, { recursive: true });
+  const written = new Set();
+  for (const name of marked) {
+    const step = steps.get(name);
+    if (!step) continue;
+    const to = joinPath(ESCALATOR, `${name}.glb`);
+    await io.write(to, step.document);
+    written.add(`${name}.glb`);
+    console.log(`escalator/${step.file}: ${await megabytes(joinPath(ESCALATOR_SOURCE, step.file))} -> ${await megabytes(to)}`);
+  }
+  for (const old of await readdir(ESCALATOR)) if (!written.has(old)) await rm(joinPath(ESCALATOR, old));
+}
+
+/**
  * The parts of each prop that sway, which the walkthrough downloads after the
  * viewer can move and draws at every copy, compressed like the environment
  * (#28). A prop without them has no file here: all of it is in the environment.
@@ -1754,15 +1893,19 @@ if (environments.length + skies.length === 0) {
 }
 const props = await readProps(io);
 const traffic = await readTraffic(io);
+const steps = await readSteps(io);
 const scattered = new Set();
+const escalators = new Set();
 let sounds = {};
 for (const file of environments) {
-  const optimized = await optimizeEnvironment(io, file, props, traffic, draft);
+  const optimized = await optimizeEnvironment(io, file, props, traffic, steps, draft);
   for (const name of optimized.scattered) scattered.add(name);
+  for (const name of optimized.escalators) escalators.add(name);
   sounds = optimized.sounds;
 }
 for (const file of skies) await optimizeSky(file);
 await optimizeScatter(io, scattered);
 await writeProps(io, props);
 await writeTraffic(io, traffic);
+if (environments.length > 0) await writeSteps(io, steps, escalators);
 if (environments.length === 1 && skies.length === 1) await reportBudget(environments[0], skies[0], sounds);

@@ -41,6 +41,8 @@ export interface Part<T> {
   copies?: Copy[];
   /** For traffic, each closed loop its lines draw, one flock on each (#32). */
   loops?: Point[][];
+  /** For an escalator, each escalator line, its points in order the way its steps move (#48). */
+  lines?: Point[][];
 }
 
 /** Where one copy of a prop stands, which way it faces, and how large it is, from its line (#28). */
@@ -83,6 +85,7 @@ export const KINDS = [
   "prop",
   "scatter",
   "traffic",
+  "escalator",
   "sound",
 ] as const;
 export type Kind = (typeof KINDS)[number];
@@ -231,6 +234,10 @@ function readPart<T>(
   }
   if (kind.kind === "traffic") {
     marks.parts.push({ kind: kind.kind, name: kind.name, path, layer, loops: loopsOf(layer, path, warn) });
+    return;
+  }
+  if (kind.kind === "escalator") {
+    marks.parts.push({ kind: kind.kind, name: kind.name, path, layer, lines: escalatorLinesOf(layer, path, warn) });
     return;
   }
   marks.parts.push({ kind: kind.kind, name: kind.name, path, layer });
@@ -385,6 +392,38 @@ export function loopsOf<T>(layer: Layer<T>, path: string, warn: (path: string, t
   if (open > 0) warn(path, `${open} of its lines are not closed; each is flown from its last point straight back to its first.`);
   if (short > 0) warn(path, `${short} of its lines have fewer than three corners, so no flock flies round them.`);
   return loops;
+}
+
+/**
+ * Each escalator line on an escalator layer, one polyline per escalator along
+ * its steps' front edges, its points in order the way the steps move; and
+ * what is missing for the escalators to carry the viewer: the smooth slopes
+ * on its `collision mesh` layer (#48).
+ */
+export function escalatorLinesOf<T>(layer: Layer<T>, path: string, warn: (path: string, text: string) => void): Point[][] {
+  if (layer.lines.length === 0) {
+    warn(path, "has no escalator line; draw one polyline per escalator along its steps' front edges, the way they move. No steps move until then.");
+  }
+  if (layer.surfaces > 0) warn(path, "only its lines and its collision mesh are read; the things drawn on it are shown as they are.");
+  const lines: Point[][] = [];
+  let short = 0;
+  for (const line of layer.lines) {
+    let length = 0;
+    for (let i = 1; i < line.length; i++) length += Math.hypot(...line[i].map((v, k) => v - line[i - 1][k]));
+    if (length < FLAT) {
+      short++;
+      continue;
+    }
+    lines.push([...line]);
+  }
+  if (short > 0) warn(path, `${short} of its lines have no length, so no steps ride them.`);
+  for (const inner of layer.layers) {
+    if (normalise(inner.name) !== COLLISION_MESH) warn(`${path} › ${inner.name}`, "is not read here, so its things stay still.");
+  }
+  if (!layer.layers.some((inner) => normalise(inner.name) === COLLISION_MESH && inner.surfaces > 0)) {
+    warn(path, 'has no "collision mesh" layer with the smooth slopes on it, so its escalators carry no one.');
+  }
+  return lines;
 }
 
 /** The line that says how a door or elevator moves. */
