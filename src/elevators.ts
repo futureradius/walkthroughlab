@@ -174,6 +174,9 @@ export class Elevator {
         this.openFor = null;
         for (const door of this.doorsAt(this.at)) door.close();
       }
+    } else if (this.doorsAt(this.at).some((door) => door.staysOpen)) {
+      // A door went back open on meeting the viewer: wait again, then try again to close.
+      this.openDoors();
     } else if (this.queue.length > 0 && this.doorsAt(this.at).every((door) => door.shut)) {
       const next = this.queue.shift()!;
       if (next === this.at) this.arrive();

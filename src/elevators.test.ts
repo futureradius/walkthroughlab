@@ -23,7 +23,7 @@ function button() {
 }
 
 /** An elevator whose car is a 2 m square floor, with call buttons for stops 1 and 2 and a car door. */
-function elevator() {
+function elevator(still: number[] = []) {
   const call = button();
   const back = button();
   const parts: ElevatorParts = {
@@ -42,7 +42,7 @@ function elevator() {
     ],
   };
   const lift = new Elevator(parts, { ...ELEVATOR }, DOORS);
-  const collision = collisionMesh(STILL, BODY, () => lift.triangles());
+  const collision = collisionMesh(Float32Array.from([...STILL, ...still]), BODY, () => lift.triangles());
   const viewer = { footing: { x: 1, z: 1, floor: 0 } as Footing, shove(to: Footing) { this.footing = to; } };
   const run = (seconds: number) => {
     for (let t = 0; t < seconds; t += 0.05) lift.update(0.05, collision, viewer);
@@ -71,6 +71,23 @@ describe("an elevator", () => {
     expect(viewer.footing.floor).toBeCloseTo(3.5, 2);
     run(DOORS.wait + DOORS.seconds + 6);
     expect(viewer.footing.floor).toBeCloseTo(0, 2);
+  });
+
+  it("tries again to close doors that met the viewer, and leaves once they have shut", () => {
+    // A jamb just beside the doorway, so the closing leaf can't push a viewer standing in it.
+    const jamb = [-0.15, 0, -1, -0.15, 0, 1, -0.15, 2, 1, -0.15, 0, -1, -0.15, 2, 1, -0.15, 2, -1];
+    const { lift, call, back, viewer, run } = elevator(jamb);
+    lift.press(back.object);
+    run(DOORS.seconds + 0.1);
+    // The viewer stands in the open doorway; the doors wait, start to close, meet them and go back open.
+    viewer.footing = { x: 0.3, z: 0.05, floor: 0 };
+    run(DOORS.wait + DOORS.seconds);
+    expect(viewer.footing.x).toBeGreaterThan(0.2);
+    // The viewer steps into the car and asks for stop 2.
+    viewer.footing = { x: 1, z: 1, floor: 0 };
+    lift.press(call.object);
+    run(DOORS.wait + DOORS.seconds + 6);
+    expect(viewer.footing.floor).toBeCloseTo(3.5, 2);
   });
 
   it("opens at once when called to the stop it stands at, and goes nowhere", () => {

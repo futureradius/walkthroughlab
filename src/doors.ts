@@ -162,6 +162,11 @@ export class Door {
     return this.openness === 0 && this.target === 0;
   }
 
+  /** Whether it is opening or open, staying so until told to close: as after meeting the viewer while closing. */
+  get staysOpen(): boolean {
+    return this.target === 1;
+  }
+
   /** Whether it has finished opening. */
   get opened(): boolean {
     return this.openness === 1;
