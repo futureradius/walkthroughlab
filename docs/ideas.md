@@ -36,6 +36,23 @@ up, it becomes an issue and leaves this log.
   needed. On the finish line an escalator runs the way its escalator line
   is drawn. (#48)
 
+## Trains
+
+Left out of the first trains on 2026-12-15, to bring in at a calmer time. (#49)
+
+- **The train's own baked light**: the unit baked once on its own in the dark
+  with its lamps on, so its inside keeps its light and shadows under the
+  seats, plus the light of the track's probes on top (decided in #46 and
+  #47). The first trains are lit by the sky, their glowing parts glowing.
+- **Train sounds**: running in the tunnel, braking, the doors' chime and
+  beep. The first trains are silent; the sounds belong with *Sounds of the
+  station* (#56) and *Doors that won't close on you* (#53).
+- **The ride**: a viewer aboard riding out into the dark and arriving on the
+  other track (#50). Until then, a viewer still inside when the doors shut
+  goes back to where they entered the environment, as one hit by a train does.
+- **The doors' red lights blinking** as they close (#53). The first train
+  doors just go back open when they meet the viewer and try again.
+
 ## Materials
 
 Each was on #6, #20 or #21 and is left out of the finish line. (#11)

@@ -172,8 +172,12 @@ One rigid body of a unit, riding the track line on its bogies, joined to the nex
 _Avoid_: Car, carriage, Wagenkasten, segment
 
 **Track line**:
-The one fine line an author draws for each track, which a train follows and from which the rails are built.
+The one fine line an author draws along each track's rail top, the way its trains run, which they follow. The rails themselves the author models.
 _Avoid_: Spline, rail curve, path
+
+**Stop line**:
+The short line an author draws from a track line towards its platform: it starts where the front of a stopping train halts, and points to the side whose doors open.
+_Avoid_: Stop marker, halt point, platform line
 
 **Car**:
 A road vehicle in traffic, following road lines the author draws.
