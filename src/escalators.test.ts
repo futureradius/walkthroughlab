@@ -1,6 +1,6 @@
 import { Color, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { ESCALATOR, EscalatorLine, lightAlong, Ride, spacingOf } from "./escalators";
+import { ESCALATOR, EscalatorLine, lightAlong, Ride, spacingOf, stepAt, textureShiftOf } from "./escalators";
 import type { Point } from "./marks";
 
 // Flat for 2 m in the lower hall, up a 30° slope rising 3 m, flat for 2 m above.
@@ -59,6 +59,26 @@ describe("steps along a line", () => {
     expect(lightAlong(probes, 2, 8, new Color()).toArray()).toEqual([0.5, 1, 2]);
     expect(lightAlong(probes, 4, 8, new Color()).toArray()).toEqual([1, 2, 4]);
     expect(lightAlong(probes, 8, 8, new Color()).toArray()).toEqual([1, 1, 1]);
+  });
+
+  it("each keep their own number as they ride, though the places pass them along", () => {
+    const [count, spacing] = [5, 0.4];
+    // Step 3 rides place 3 at first; once the steps have moved 1.5 spacings on,
+    // it rides 1.5 spacings further, in place 4, as no other step does.
+    expect(stepAt(3, 0, count, spacing)).toEqual({ along: expect.closeTo(1.2), step: 3 });
+    const later = Array.from({ length: count }, (_, i) => stepAt(i, 1.5 * spacing, count, spacing));
+    expect(later[4]).toEqual({ along: expect.closeTo(1.2 + 0.6), step: 3 });
+    expect(new Set(later.map(({ step }) => step)).size).toBe(count);
+    // The one that vanished at the end comes back at the start.
+    expect(later[0].step).toBe(4);
+  });
+
+  it("each slide their texture by their own amount, the same on every visit", () => {
+    const shifts = Array.from({ length: 40 }, (_, step) => textureShiftOf(0, step));
+    expect(shifts.every((shift) => shift >= 0 && shift < 1)).toBe(true);
+    expect(new Set(shifts.map((shift) => shift.toFixed(3))).size).toBeGreaterThan(35);
+    expect(textureShiftOf(0, 7)).toBe(shifts[7]);
+    expect(textureShiftOf(1, 7)).not.toBe(shifts[7]);
   });
 });
 

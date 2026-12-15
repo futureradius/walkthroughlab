@@ -45,6 +45,10 @@ decided in #48, built in #59). This is how to draw one and make its step.
 - **The spacing between steps is the step's own depth**, front to back as
   modelled (about 0.4 m), stretched or squeezed by a few millimetres so a whole
   number of steps fits the line.
+- **Each step slides its texture front to back (along V) by its own random
+  amount**, which rides with it, so neighbouring steps do not all show the
+  same scuffs. Make the texture tile front to back, with its grooves running
+  front to back, so they line up from step to step whatever the shift.
 - No collision mesh: the slope in Rhino carries the viewer.
 - Until the real step exists, `node scripts/placeholder-step.mjs <name>`
   writes a grey one with yellow lines.

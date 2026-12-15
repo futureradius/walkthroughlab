@@ -134,6 +134,31 @@ export function spacingOf(length: number, depth: number): { count: number; spaci
   return { count, spacing: length / count };
 }
 
+/**
+ * Where place `i` of a line's steps is once the steps have travelled
+ * `travelled` metres, and which step rides there. A step vanishing at the
+ * end comes back at the start, so the places pass the steps along one each
+ * time they have moved one spacing; a step keeps its own number throughout,
+ * so whatever is its own, such as its texture's shift, rides with it.
+ */
+export function stepAt(i: number, travelled: number, count: number, spacing: number): { along: number; step: number } {
+  const laps = Math.floor(travelled / spacing);
+  return { along: travelled - laps * spacing + i * spacing, step: (((i - laps) % count) + count) % count };
+}
+
+/**
+ * How far step `step` of line `line` slides its texture front to back, as a
+ * share of the picture from 0 to 1, so neighbouring steps do not all show the
+ * same scuffs. Always the same for the same step, on every visit. Its grooves
+ * run front to back, so they line up with its neighbours' whatever the shift.
+ */
+export function textureShiftOf(line: number, step: number): number {
+  let mixed = Math.imul(line + 1, 0x9e3779b1) ^ Math.imul(step + 1, 0x85ebca6b);
+  mixed = Math.imul(mixed ^ (mixed >>> 15), 0x2c1b3c6d);
+  mixed ^= mixed >>> 13;
+  return (mixed >>> 0) / 2 ** 32;
+}
+
 /** The light `along` metres down a line of this length, blended between the probes either side, which lie evenly from its start to its end. */
 export function lightAlong(probes: readonly (readonly number[])[], along: number, length: number, into: Color): Color {
   if (probes.length === 1) return into.fromArray(probes[0]);
@@ -241,11 +266,15 @@ export class Escalators {
   private readonly light: ([number, number, number][] | undefined)[];
   private readonly layer: number;
   private readonly ride = new Ride();
-  /** For each line, how far its first step is from the start, and how its steps are spaced, once the step has arrived. */
-  private riding: { offset: number; count: number; spacing: number }[] = [];
+  /** For each line, how far its steps have travelled, how many there are and how they are spaced, once the step has arrived. */
+  private riding: { travelled: number; count: number; spacing: number }[] = [];
+  /** For each line, each step's texture shift, by the step's own number. */
+  private shifts: number[][] = [];
   private meshes: InstancedMesh[] = [];
   private matrices: InstancedBufferAttribute | null = null;
   private colours: InstancedBufferAttribute | null = null;
+  /** Each place's texture shift, the shift of the step riding there. */
+  private placeShifts: InstancedBufferAttribute | null = null;
   private readonly point = new Vector3();
   private readonly ahead = new Vector3();
   private readonly matrix = new Matrix4();
@@ -280,16 +309,19 @@ export class Escalators {
     }
     // Spaced by its own depth, front to back.
     const depth = high.z - low.z;
-    this.riding = this.lines.map(({ length }) => ({ offset: 0, ...spacingOf(length, depth) }));
+    this.riding = this.lines.map(({ length }) => ({ travelled: 0, ...spacingOf(length, depth) }));
+    this.shifts = this.riding.map(({ count }, l) => Array.from({ length: count }, (_, step) => textureShiftOf(l, step)));
     const count = this.riding.reduce((sum, { count }) => sum + count, 0);
     this.matrices = new InstancedBufferAttribute(new Float32Array(count * 16), 16);
+    this.placeShifts = new InstancedBufferAttribute(new Float32Array(count), 1);
     const lit = this.light.some((light) => light !== undefined);
     this.colours = lit ? new InstancedBufferAttribute(new Float32Array(count * 3).fill(1), 3) : null;
     // Steps move every frame, but always within reach of their lines.
     const bounds = new Sphere().setFromPoints(this.lines.flatMap(({ points }) => points));
     bounds.radius += Math.max(low.length(), high.length());
     for (const { geometry, material } of parts) {
-      const mesh = new InstancedMesh(geometry, lit ? bakedLook(material) : material, count);
+      geometry.setAttribute(TEXTURE_SHIFT, this.placeShifts);
+      const mesh = new InstancedMesh(geometry, withTextureShift(lit ? bakedLook(material) : material), count);
       mesh.instanceMatrix = this.matrices;
       if (this.colours) mesh.instanceColor = this.colours;
       mesh.boundingSphere = bounds;
@@ -302,7 +334,7 @@ export class Escalators {
 
   /** Move on by one frame: move the steps, and carry a viewer who stands on a slope. */
   update(seconds: number, collision: CollisionMesh, viewer: { footing: Footing; shove(to: Footing): void }) {
-    for (const riding of this.riding) riding.offset = (riding.offset + this.settings.speed * seconds) % riding.spacing;
+    for (const riding of this.riding) riding.travelled += this.settings.speed * seconds;
     this.place();
     const at = viewer.footing;
     const moved = this.ride.step(this.wayAt(at), seconds, this.settings);
@@ -327,16 +359,17 @@ export class Escalators {
     return this.ahead;
   }
 
-  /** Put every step where it rides now, lit by the probes either side of it. */
+  /** Put every step where it rides now, lit by the probes either side of it, with its own texture shift. */
   private place() {
-    if (!this.matrices) return;
+    if (!this.matrices || !this.placeShifts) return;
     const { point, ahead, matrix, colour } = this;
     let n = 0;
     this.lines.forEach((line, l) => {
-      const { offset, count, spacing } = this.riding[l];
+      const { travelled, count, spacing } = this.riding[l];
       const light = this.light[l];
       for (let i = 0; i < count; i++) {
-        const along = offset + i * spacing;
+        const { along, step } = stepAt(i, travelled, count, spacing);
+        this.placeShifts!.array[n] = this.shifts[l][step];
         line.at(along, point, ahead);
         matrix.makeRotationY(line.turnOf(ahead)).setPosition(point);
         matrix.toArray(this.matrices!.array, n * 16);
@@ -349,8 +382,33 @@ export class Escalators {
       }
     });
     this.matrices.needsUpdate = true;
+    this.placeShifts.needsUpdate = true;
     if (this.colours) this.colours.needsUpdate = true;
   }
+}
+
+/** The attribute that carries each place's texture shift to the shader. */
+const TEXTURE_SHIFT = "textureShift";
+
+/** The pictures of a material whose texture coordinates follow a step's shift; a light map or ambient occlusion would not. */
+const SHIFTED_MAPS = ["map", "alphaMap", "bumpMap", "normalMap", "roughnessMap", "metalnessMap", "emissiveMap"];
+
+/**
+ * A step's material that slides each copy's pictures front to back (along V)
+ * by its own texture shift, through whatever transform the file gives them.
+ */
+function withTextureShift(material: Material): Material {
+  material.onBeforeCompile = (shader) => {
+    const shifts = SHIFTED_MAPS.map((map) => {
+      const big = map.charAt(0).toUpperCase() + map.slice(1);
+      return `#ifdef USE_${map.toUpperCase()}\n  v${big}Uv += ( ${map}Transform * vec3( 0.0, ${TEXTURE_SHIFT}, 0.0 ) ).xy;\n#endif`;
+    }).join("\n");
+    shader.vertexShader = shader.vertexShader
+      .replace("void main() {", `attribute float ${TEXTURE_SHIFT};\nvoid main() {`)
+      .replace("#include <uv_vertex>", `#include <uv_vertex>\n${shifts}`);
+  };
+  material.customProgramCacheKey = () => "step-texture-shift";
+  return material;
 }
 
 /** A step's material as baked surfaces are drawn: its colour times the light, here each copy's own light. */
