@@ -216,6 +216,36 @@ describe("traffic loops", () => {
   });
 });
 
+describe("train tracks", () => {
+  // Two tracks through a station, 4 m apart, the platform between them at z = 0.
+  const east: Point[] = [[-100, 0, 2], [100, 0, 2]];
+  const west: Point[] = [[100, 0, -2], [0, 0, -2.5], [-100, 0, -2]];
+  const trains = new Set(["tram"]);
+
+  it("reads each track line with the stop line that starts on it", () => {
+    const stop = layer("stop", { lines: [flat([30, 2], [30, 0.5]), flat([-30, -2.4], [-30, -0.5])] });
+    const marks = readMarks(model(layer("traffic-tram", { lines: [east, west], layers: [stop] })), trains);
+    expect(marks.warnings).toEqual([]);
+    expect(marks.parts[0].tracks).toEqual([
+      { line: east, stop: [[30, 0, 2], [30, 0, 0.5]] },
+      { line: west, stop: [[-30, 0, -2.4], [-30, 0, -0.5]] },
+    ]);
+  });
+
+  it("says which tracks have no stop line, and which stop lines start on no track", () => {
+    const stop = layer("stop", { lines: [flat([30, 2], [30, 0.5]), flat([0, 20], [0, 22])] });
+    const marks = readMarks(model(layer("traffic-tram", { lines: [east, west], layers: [stop] })), trains);
+    expect(marks.parts[0].tracks![1].stop).toBeUndefined();
+    expect(marks.warnings).toHaveLength(2);
+  });
+
+  it("reads a layer as loops when its file is not a train", () => {
+    const marks = readMarks(model(layer("traffic-tram", { lines: [east] })));
+    expect(marks.parts[0].tracks).toBeUndefined();
+    expect(marks.parts[0].loops).toBeDefined();
+  });
+});
+
 describe("escalators", () => {
   // Flat in the lower hall, up the slope, flat in the upper hall.
   const up: Point[] = [[0, -0.2, 0], [2, 0, 0], [12, 6, 0], [14, 6, 0], [16, 5.8, 0]];

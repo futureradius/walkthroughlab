@@ -19,6 +19,8 @@ import { blow } from "./wind";
 const MAX_PIXEL_RATIO = 2;
 /** Longest step simulated in one frame, so a stalled tab doesn't teleport the viewer. */
 const MAX_STEP_SECONDS = 0.1;
+/** Milliseconds the view takes to go black before the viewer is sent back; it fades in again twice as slowly; see style.css. */
+const BLACKOUT_MS = 400;
 /** Farthest distance drawn, in metres. */
 const VIEW_DISTANCE = 300;
 /** Seconds after the first frame in which the device is still preparing what it draws. */
@@ -112,7 +114,7 @@ const environment = {
     ? { at: { x: atX, z: atZ, heading: ((bearing || 0) * Math.PI) / 180, y: Number.isFinite(atHeight) ? atHeight : undefined } }
     : {}),
 };
-const { steering, faces, sections, warnings, wind, scatters, props, traffic, surfaces, water, doors, elevators, escalators, sounds } = await whileLoading(document.body, downloads, (onProgress, onName) =>
+const { steering, faces, sections, warnings, wind, scatters, props, traffic, surfaces, water, doors, elevators, escalators, trains, entry, sounds } = await whileLoading(document.body, downloads, (onProgress, onName) =>
   openEnvironment(environment, { renderer, scene, occlusion, downloads }, onProgress, onName),
 );
 
@@ -155,6 +157,23 @@ onTap(canvas, (x, y) => {
   raycaster.setFromCamera(new Vector2((x / width) * 2 - 1, -(y / height) * 2 + 1), camera);
   elevators.tap(raycaster);
 });
+// Touched by a fast train, or left inside one as its doors shut, the viewer
+// is sent back to where they entered, through black (#49).
+const blackout = document.createElement("div");
+blackout.className = "blackout";
+document.body.append(blackout);
+let settingBack = false;
+const setBack = () => {
+  if (settingBack) return;
+  settingBack = true;
+  blackout.classList.add("dark");
+  setTimeout(() => {
+    steering.setBack(entry);
+    blackout.classList.remove("dark");
+    settingBack = false;
+  }, BLACKOUT_MS);
+};
+
 let frames = 0;
 let lowest = Infinity;
 let applied = net.current;
@@ -172,6 +191,7 @@ renderer.setAnimationLoop((now) => {
   doors.update(seconds);
   elevators.update(seconds);
   escalators.update(seconds);
+  trains.update(seconds, setBack);
   steering.reducedMotion = accessibility.reducedMotion;
   const view = steering.step(readings, seconds, screenSize());
   camera.position.set(view.x, view.y, view.z);

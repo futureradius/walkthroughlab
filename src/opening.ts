@@ -16,6 +16,8 @@ import { Faces, FACES_DESCRIBED } from "./faces";
 import { OCCLUSION_DESCRIBED, type AmbientOcclusion } from "./occlusion";
 import { applyConfig, section, type Config, type Section } from "./settings";
 import { Steering, STEERING_DESCRIBED } from "./steering";
+import { TRAIN_DESCRIBED, Trains } from "./trains";
+import type { Viewpoint } from "./motion";
 import { quietMoment, SHARP_PER_SECOND, sharpenTextures, steadyMoments } from "./textures";
 import { AMBIENT_DESCRIBED, FOOTSTEPS_DESCRIBED, HEARD_DESCRIBED, PLACED_DESCRIBED, SOUND_DESCRIBED, Sounds } from "./sound";
 
@@ -117,6 +119,10 @@ export interface Opened {
   elevators: { update(seconds: number): void; tap(raycaster: Raycaster): void };
   /** Escalators' steps, and the viewer they carry; move them on every frame, before steering. */
   escalators: { update(seconds: number): void };
+  /** Trains: move them on every frame, before steering; `setBack` sends the viewer back to where they entered (#49). */
+  trains: { update(seconds: number, setBack: () => void): void };
+  /** Where the viewer entered the environment: the start spot, the named view or the ?at spot they opened. */
+  entry: Viewpoint;
   /** Everything the viewer hears; `update` it every frame, after steering. */
   sounds: Sounds;
 }
@@ -154,6 +160,7 @@ async function trail(
   swaying: { name: string; crowns: Crowns }[],
   traffic: { name: string; flocks: Flocks }[],
   escalators: { name: string; escalators: Escalators }[],
+  trains: { name: string; trains: Trains }[],
   water: Water,
   sounds: Sounds,
   { renderer, scene, occlusion, downloads }: Walkthrough,
@@ -164,7 +171,15 @@ async function trail(
   await awaited("ambient occlusion", occlusion?.ready() ?? Promise.resolve());
   // Made here rather than downloaded; flat until then.
   water.grow();
-  // Big and near where viewers go, so first of the things that arrive whole.
+  // Trains first of the things that arrive whole: the first is due at the platform soon after opening.
+  for (const { name, trains: each } of trains) {
+    try {
+      each.grow(await awaited(`traffic-${name}'s train`, loadModel(environment.traffic(name), downloads)));
+    } catch (error) {
+      console.warn(`The trains of traffic-${name} could not be run.`, error);
+    }
+  }
+  // Big and near where viewers go.
   for (const { name, escalators: each } of escalators) {
     try {
       each.grow(stepOf(await awaited(`escalator-${name}'s step`, loadModel(environment.escalator(name), downloads))));
@@ -318,7 +333,14 @@ export async function openEnvironment(
     scene.add(each.group);
     return { name: parts.name, escalators: each };
   });
+  // Trains run once their unit's file arrives (#49); their doors are sliding doors.
+  const trains = loaded.trains.map(({ name, tracks }) => {
+    const each = new Trains(tracks, sliding);
+    scene.add(each.group);
+    return { name, trains: each };
+  });
   const collision = collisionMesh(loaded.collision, BODY, () => [
+    ...trains.flatMap(({ trains: each }) => each.walls()),
     ...doors.flatMap((door) => door.walls()),
     ...elevators.flatMap((elevator) => elevator.triangles()),
     ...escalators.flatMap(({ escalators: each }) => each.slopes),
@@ -378,6 +400,7 @@ export async function openEnvironment(
         : section(`prop-${name}`, settings, STILL_PROP_DESCRIBED, true),
     ),
     ...traffic.map(({ name, flocks }) => section(`traffic-${name}`, flocks.settings, FLOCK_DESCRIBED, true)),
+    ...trains.map(({ name, trains: each }) => section(`traffic-${name}`, each.settings, TRAIN_DESCRIBED, true)),
     ...(Object.keys(loaded.sounds).length > 0 ? [section("Sound", sounds.sound, SOUND_DESCRIBED, true)] : []),
     ...(loaded.sounds.ambient ? [section("Ambient sound", sounds.ambient, AMBIENT_DESCRIBED, true)] : []),
     ...(Object.keys(loaded.sounds).some((name) => name.startsWith("footstep-"))
@@ -391,7 +414,7 @@ export async function openEnvironment(
   if (environment.sound) Object.assign(sounds.sound, { on: environment.sound !== "off", ambient: environment.sound === "on" });
   surfaces.apply(true);
   const swaying = props.flatMap(({ name, crowns }) => (crowns ? [{ name, crowns }] : []));
-  trail({ ...environment, files }, loaded.textures, loaded.finerTextures, steering, scatters, swaying, traffic, escalators, water, sounds, { renderer, scene, occlusion, downloads }).catch((error) =>
+  trail({ ...environment, files }, loaded.textures, loaded.finerTextures, steering, scatters, swaying, traffic, escalators, trains, water, sounds, { renderer, scene, occlusion, downloads }).catch((error) =>
     console.error("The trailing download stopped, so what comes after the failure never arrives.", error),
   );
   return {
@@ -440,6 +463,15 @@ export async function openEnvironment(
         for (const { escalators: each } of escalators) each.update(seconds, collision, steering);
       },
     },
+    trains: {
+      update: (seconds, setBack) => {
+        for (const { trains: each } of trains) {
+          each.onSetBack = setBack;
+          each.update(seconds, collision, steering);
+        }
+      },
+    },
+    entry: { x, z, floor, heading, pitch: 0 },
     sounds,
   };
 }

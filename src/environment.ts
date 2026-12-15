@@ -28,7 +28,7 @@ import type { Downloads } from "./download";
 import type { DoorMotion, Leaf } from "./doors";
 import type { ElevatorParts } from "./elevators";
 import type { EscalatorParts } from "./escalators";
-import { COLLISION_MESH, normalise, type Point, type Start } from "./marks";
+import { COLLISION_MESH, normalise, type Point, type Start, type Track } from "./marks";
 import { prepareCloth, withCloth, type ClothNote } from "./cloth";
 import { withReliefAndShine, type Shiny } from "./materials";
 import { propSway, withSway, type PropCopy } from "./props";
@@ -103,6 +103,8 @@ export interface Environment {
   props: { name: string; copies: PropCopy[]; sways: boolean }[];
   /** Each traffic mark's name, such as "birds", and the loops its flocks fly round (#32). */
   traffic: { name: string; loops: Point[][] }[];
+  /** Each traffic mark whose file is a train: its name, such as "tram", and its tracks (#49). */
+  trains: { name: string; tracks: Track[] }[];
   /** Each door that moves by itself: how, and its leaves, their collision meshes kept out of `collision`. */
   doors: { motion: DoorMotion; leaves: Leaf[] }[];
   /** Each elevator: its route, car, doors and buttons, their collision meshes kept out of `collision`. */
@@ -462,6 +464,7 @@ export async function loadEnvironment(
   const scatter: Environment["scatter"] = [];
   const props: Environment["props"] = [];
   const traffic: Environment["traffic"] = [];
+  const trains: Environment["trains"] = [];
   const cloths = new Set<string>();
   const placedSounds: PlacedSound[] = [];
   const doorLayers: Object3D[] = [];
@@ -477,6 +480,7 @@ export async function loadEnvironment(
       const { prop: name, copies, sways } = object.userData;
       props.push({ name, copies, sways });
     }
+    if (object.userData.walkthrough === "train") trains.push({ name: object.userData.train, tracks: object.userData.tracks ?? [] });
     if (object.userData.walkthrough === "traffic") traffic.push({ name: object.userData.traffic, loops: object.userData.loops ?? [] });
     if (object.userData.walkthrough === "sound") placedSounds.push({ name: object.userData.sound, spots: object.userData.spots ?? [] });
     if (object.userData.walkthrough === COLLISION_MESH) collisionLayers.push(object);
@@ -545,6 +549,7 @@ export async function loadEnvironment(
     cloths: [...cloths],
     props,
     traffic,
+    trains,
     sounds,
     placedSounds,
     doors,

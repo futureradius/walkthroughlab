@@ -57,6 +57,12 @@ export interface DoorMotion {
     reach?: number;
     /** How far a sliding leaf moves, on the floor plan. */
     offset?: [number, number];
+    /**
+     * For a leaf that moves in more than one straight stretch, such as a
+     * train's door stepping out and then sliding (#46): where it is at the end
+     * of each stretch, from where it is closed, on the floor plan.
+     */
+    path?: [number, number][];
   }[];
   /** Middle of the closed door on the floor plan, and its lowest and highest point. */
   centre: [number, number];
@@ -89,8 +95,27 @@ function motionOf(part: DoorMotion["parts"][number], share: number, into: Matrix
       .multiply(new Matrix4().makeRotationY(-part.angle * share))
       .multiply(new Matrix4().makeTranslation(-x, 0, -z));
   }
+  if (part.path && part.path.length > 1) {
+    const [dx, dz] = alongPath(part.path, share);
+    return into.makeTranslation(dx, 0, dz);
+  }
   const [dx, dz] = part.offset ?? [0, 0];
   return into.makeTranslation(dx * share, 0, dz * share);
+}
+
+/** Where a leaf is `share` of the way along its stretches, by distance, from where it is closed. */
+export function alongPath(path: [number, number][], share: number): [number, number] {
+  const points: [number, number][] = [[0, 0], ...path];
+  const legs = points.slice(1).map(([x, z], i) => Math.hypot(x - points[i][0], z - points[i][1]));
+  let left = share * legs.reduce((sum, leg) => sum + leg, 0);
+  for (let i = 0; i < legs.length; i++) {
+    if (left <= legs[i] || i === legs.length - 1) {
+      const part = legs[i] === 0 ? 1 : Math.min(1, left / legs[i]);
+      return [points[i][0] + (points[i + 1][0] - points[i][0]) * part, points[i][1] + (points[i + 1][1] - points[i][1]) * part];
+    }
+    left -= legs[i];
+  }
+  return points[points.length - 1];
 }
 
 /**

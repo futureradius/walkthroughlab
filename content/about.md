@@ -18,7 +18,9 @@ Walkthroughlab is a study prototype for experiencing architectural spaces from t
 
 U-Bahnstation Sallplatz, a design for a subway station and its entrances, modelled by futureradius.
 
-© futureradius. All rights reserved: the station's model, textures and light are not under the code's MIT licence, and may not be reused without permission.
+The tram, after the ÜSTRA TW 3000 by HeiterBlick, modelled by futureradius.
+
+© futureradius. All rights reserved: the station's and the tram's models, textures and light are not under the code's MIT licence, and may not be reused without permission.
 
 ### Sounds
 

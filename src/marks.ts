@@ -43,6 +43,15 @@ export interface Part<T> {
   loops?: Point[][];
   /** For an escalator, each escalator line, its points in order the way its steps move (#48). */
   lines?: Point[][];
+  /** For traffic that is a train, each track and where on it trains stop (#49). */
+  tracks?: Track[];
+}
+
+/** A track as drawn: its track line the way trains run, and its stop line, if any (#49). */
+export interface Track {
+  line: Point[];
+  /** The stop line: from where a stopping train's front halts, towards the side whose doors open. */
+  stop?: [Point, Point];
 }
 
 /** Where one copy of a prop stands, which way it faces, and how large it is, from its line (#28). */
@@ -75,6 +84,9 @@ const START = "start";
 const VIEW = "view-";
 const MODEL = "model";
 const LEAVES = ["leaf-left", "leaf-right"];
+const STOP = "stop";
+/** How far, in metres, a stop line may start from its track line and still belong to it. */
+const STOP_REACH = 3;
 
 /** Every kind of mark a layer name can begin with. */
 export const KINDS = [
@@ -119,8 +131,12 @@ export function headingOf(from: Point, to: Point): number {
   return Math.atan2(to[0] - from[0], -(to[2] - from[2]));
 }
 
-/** Read the marks of a model whose top layers are `layers`. */
-export function readMarks<T>(layers: Layer<T>[]): Marks<T> {
+/**
+ * Read the marks of a model whose top layers are `layers`. `trains` names
+ * the traffic whose file is a train, whose layer holds track lines rather
+ * than loops (#49).
+ */
+export function readMarks<T>(layers: Layer<T>[], trains: ReadonlySet<string> = new Set()): Marks<T> {
   const marks: Marks<T> = { views: {}, collision: [], parts: [], warnings: [], errors: [] };
   const top = layers.find((layer) => normalise(layer.name) === WALKTHROUGH);
   if (!top) {
@@ -158,7 +174,7 @@ export function readMarks<T>(layers: Layer<T>[]): Marks<T> {
       readView(layer, plain.slice(VIEW.length), marks);
       continue;
     }
-    readPart(layer, layer.name, marks, warn);
+    readPart(layer, layer.name, marks, warn, trains);
   }
 
   if (!stillCollision) {
@@ -212,6 +228,7 @@ function readPart<T>(
   path: string,
   marks: Marks<T>,
   warn: (path: string, text: string) => void,
+  trains: ReadonlySet<string> = new Set(),
 ) {
   const kind = kindOf(layer.name);
   if (!kind) {
@@ -230,6 +247,10 @@ function readPart<T>(
   }
   if (kind.kind === "prop") {
     marks.parts.push({ kind: kind.kind, name: kind.name, path, layer, copies: copiesOf(layer, path, warn) });
+    return;
+  }
+  if (kind.kind === "traffic" && trains.has(kind.name)) {
+    marks.parts.push({ kind: kind.kind, name: kind.name, path, layer, tracks: tracksOf(layer, path, warn) });
     return;
   }
   if (kind.kind === "traffic") {
@@ -424,6 +445,62 @@ export function escalatorLinesOf<T>(layer: Layer<T>, path: string, warn: (path: 
     warn(path, 'has no "collision mesh" layer with the smooth slopes on it, so its escalators carry no one.');
   }
   return lines;
+}
+
+/** How far a spot lies from a polyline, across the floor plan. */
+function distanceAcross(spot: Point, line: Point[]): number {
+  let best = Infinity;
+  for (let i = 1; i < line.length; i++) {
+    const [ax, , az] = line[i - 1];
+    const [bx, , bz] = line[i];
+    const [dx, dz] = [bx - ax, bz - az];
+    const span = dx * dx + dz * dz;
+    const share = span === 0 ? 0 : Math.max(0, Math.min(1, ((spot[0] - ax) * dx + (spot[2] - az) * dz) / span));
+    best = Math.min(best, Math.hypot(spot[0] - (ax + dx * share), spot[2] - (az + dz * share)));
+  }
+  return best;
+}
+
+/**
+ * Each track on a train's traffic layer: one polyline per track line, along
+ * its rail top the way its trains run, and on its `stop` layer one short
+ * line per track, from where a stopping train's front halts towards the
+ * platform, belonging to the track line it starts on (#49).
+ */
+export function tracksOf<T>(layer: Layer<T>, path: string, warn: (path: string, text: string) => void): Track[] {
+  if (layer.surfaces > 0) warn(path, "only its lines are read; the things drawn on it are shown as they are.");
+  const tracks: Track[] = [];
+  let short = 0;
+  for (const line of layer.lines) {
+    if (line.length < 2 || distanceAcross(line[line.length - 1], [line[0], line[0]]) < FLAT) short++;
+    else tracks.push({ line: [...line] });
+  }
+  if (tracks.length === 0) warn(path, "has no track line; draw one polyline per track along its rail top, the way its trains run. No train runs until then.");
+  if (short > 0) warn(path, `${short} of its lines have no length, so no train runs on them.`);
+  const stops = layer.layers.filter((inner) => normalise(inner.name) === STOP);
+  for (const inner of layer.layers) {
+    if (normalise(inner.name) !== STOP) warn(`${path} › ${inner.name}`, 'is not read here; a train\'s layer holds its track lines and a "stop" layer.');
+  }
+  let stray = 0;
+  for (const line of stops.flatMap((inner) => inner.lines)) {
+    if (line.length < 2) continue;
+    const [from, to] = [line[0], line[line.length - 1]];
+    const nearest = tracks
+      .map((track) => ({ track, away: distanceAcross(from, track.line) }))
+      .sort((a, b) => a.away - b.away)[0];
+    if (!nearest || nearest.away > STOP_REACH) {
+      stray++;
+      continue;
+    }
+    if (nearest.track.stop) warn(`${path} › ${STOP}`, "a track line has more than one stop line; only the first is used.");
+    else nearest.track.stop = [from, to];
+  }
+  if (stray > 0) warn(`${path} › ${STOP}`, `${stray} of its lines start more than ${STOP_REACH} m from every track line, so no train stops there; start each on its track line.`);
+  const without = tracks.filter((track) => !track.stop).length;
+  if (tracks.length > 0 && without > 0) {
+    warn(path, `${without} of its track lines have no stop line, so trains pass through without stopping; draw one on a "stop" layer inside it, from where the front halts towards the platform.`);
+  }
+  return tracks;
 }
 
 /** The line that says how a door or elevator moves. */

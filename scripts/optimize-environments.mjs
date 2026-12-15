@@ -83,6 +83,8 @@ const STEP_ORIGIN_LEEWAY = 0.02;
 const STEP_DEPTHS = [0.25, 0.6];
 /** Longest side of any texture, in pixels. */
 const MAX_TEXTURE_SIZE = 512;
+/** Longest side of a train's textures: its whole unit is painted in one picture, seen from close up inside it (#46). */
+const TRAIN_TEXTURE_SIZE = 1024;
 const WEBP_QUALITY = 70;
 /** Where an environment's textures go for the trailing download, after its name. */
 const TEXTURES_FOLDER = "-textures";
@@ -276,11 +278,11 @@ function listLamps(file, lamps) {
  * smudged faint green and red blotches into near-grey textures such as a
  * light tile, and bent the slopes of normal maps, for about 5 % more (#6).
  */
-async function compressTextures(document) {
+async function compressTextures(document, largest = MAX_TEXTURE_SIZE) {
   const textures = document.getRoot().listTextures();
   for (const texture of textures) {
     const image = await sharp(texture.getImage(), { limitInputPixels: false })
-      .resize(MAX_TEXTURE_SIZE, MAX_TEXTURE_SIZE, { fit: "inside", withoutEnlargement: true })
+      .resize(largest, largest, { fit: "inside", withoutEnlargement: true })
       .webp({ quality: WEBP_QUALITY, smartSubsample: true })
       .toBuffer();
     texture.setImage(image).setMimeType("image/webp").setURI(texture.getURI().replace(/.[^.]+$/, ".webp"));
@@ -450,7 +452,8 @@ function layersOf(nodes) {
  */
 function markEnvironment(document, file, traffic, steps) {
   const scene = document.getRoot().listScenes()[0];
-  const marks = readMarks(layersOf(scene.listChildren()));
+  const trains = new Set([...traffic].filter(([, each]) => each.train).map(([name]) => name));
+  const marks = readMarks(layersOf(scene.listChildren()), trains);
   for (const warning of marks.warnings) console.warn(`${file}: ${warning}`);
   for (const error of marks.errors) console.error(`${file}: ${error}`);
   if (marks.errors.length > 0) {
@@ -472,10 +475,12 @@ function markEnvironment(document, file, traffic, steps) {
       console.warn(`${file}: ${warning}`);
     }
   }
-  // Traffic flies round each loop on its layer, as copies of traffic/<name>.glb (#32).
-  for (const { kind, name, path, layer, loops } of marks.parts) {
+  // Traffic flies round each loop on its layer, as copies of traffic/<name>.glb (#32),
+  // or, when that file is a train, runs along each track line (#49).
+  for (const { kind, name, path, layer, loops, tracks } of marks.parts) {
     if (kind !== "traffic") continue;
-    layer.node.setExtras({ ...layer.node.getExtras(), walkthrough: "traffic", traffic: name, loops });
+    if (tracks) layer.node.setExtras({ ...layer.node.getExtras(), walkthrough: "train", train: name, tracks });
+    else layer.node.setExtras({ ...layer.node.getExtras(), walkthrough: "traffic", traffic: name, loops });
     const said = traffic.has(name) ? traffic.get(name).warnings : [`${path}: there is no ${TRAFFIC_SOURCE}/${name}.glb to fly round its loops.`];
     for (const warning of said) {
       marks.warnings.push(warning);
@@ -1712,6 +1717,10 @@ async function readTraffic(io) {
   for (const file of (await readdir(TRAFFIC_SOURCE)).filter((name) => name.endsWith(".glb"))) {
     const name = normalise(file.replace(/.glb$/, ""));
     const document = await io.read(joinPath(TRAFFIC_SOURCE, file));
+    if (document.getRoot().listNodes().some((node) => /^section/i.test(node.getName()))) {
+      traffic.set(name, { file, document, warnings: await readTrain(document, file), train: true });
+      continue;
+    }
     await document.transform(dedup(), weld(), prune());
     await compressTextures(document);
     const parts = [];
@@ -1752,6 +1761,70 @@ async function readTraffic(io) {
     traffic.set(name, { file, document, warnings });
   }
   return traffic;
+}
+
+/**
+ * A train's unit, made in Blender (#46, #49): its sections, each riding the
+ * track line on the bogie lines inside it, its doors and its collision
+ * meshes, which the walkthrough reads by their names. Glass is what blends
+ * with what is behind it without a picture: the share of light it lets
+ * through becomes its colour, as the walkthrough's glass takes it. A blending
+ * material with a picture, such as a barred screen, is cut out instead. Its
+ * glow keeps its picture: unlike Rhino's, Blender's export carries it.
+ * Compressed like the environment, ready to write; returns what the author
+ * should know.
+ */
+async function readTrain(document, file) {
+  const warnings = [];
+  for (const material of document.getRoot().listMaterials()) {
+    if (material.getAlphaMode() === "BLEND") {
+      if (material.getBaseColorTexture()) {
+        material.setAlphaMode("MASK").setAlphaCutoff(0.5);
+      } else {
+        const [r, g, b, a] = material.getBaseColorFactor();
+        // Seen through, the share of light let past the surface and its tint.
+        material.setBaseColorFactor([r * a + (1 - a), g * a + (1 - a), b * a + (1 - a), 1]);
+      }
+    }
+    if (Math.max(...material.getEmissiveFactor()) > 0) {
+      material.setMetallicFactor(0);
+      material.setExtras({ ...material.getExtras(), lamp: true });
+    }
+  }
+  await document.transform(dedup(), prune());
+  // One unit's whole look is in one picture, seen from close up inside it (#46).
+  await compressTextures(document, TRAIN_TEXTURE_SIZE);
+  const nodes = document.getRoot().listNodes();
+  const sections = nodes.filter((node) => /^section/i.test(node.getName()) && node.listChildren().length > 0);
+  let drawn = 0;
+  for (const node of nodes) {
+    if (/collision|_path$/i.test(node.getName()) || /collision/i.test(node.getParentNode()?.getName() ?? "")) continue;
+    const copies = node.getExtension("EXT_mesh_gpu_instancing")?.getAttribute("TRANSLATION")?.getCount() ?? 1;
+    for (const primitive of node.getMesh()?.listPrimitives() ?? []) {
+      if (primitive.getMode() !== TRIANGLES) continue;
+      drawn += ((primitive.getIndices()?.getCount() ?? primitive.getAttribute("POSITION").getCount()) / 3) * copies;
+    }
+  }
+  const below = (node, test) => {
+    const found = [];
+    const walk = (at) => at.listChildren().forEach((child) => (test(child) ? found.push(child) : walk(child)));
+    walk(node);
+    return found;
+  };
+  const described = sections.map((section) => {
+    const holders = below(section, (node) => normalise(node.getName()).startsWith("bogie") && !node.getMesh());
+    const bogies = holders.flatMap((holder) => below(holder, (inner) => !!inner.getMesh()));
+    const doors = below(section, (node) => normalise(node.getName()).startsWith("door-sliding"));
+    const walls = below(section, (node) => normalise(node.getName()) === COLLISION_MESH);
+    if (bogies.length === 0) warnings.push(`traffic/${file}: ${section.getName()} has no bogie line, so it hangs on its neighbour at both ends; see docs/traffic.md.`);
+    if (walls.length === 0) warnings.push(`traffic/${file}: ${section.getName()} has no "collision mesh", so the viewer walks through it.`);
+    return `${section.getName()} (${bogies.length} bogie${bogies.length === 1 ? "" : "s"}, ${doors.length} doors)`;
+  });
+  const lamps = document.getRoot().listMaterials().filter((material) => material.getExtras().lamp).length;
+  console.log(`traffic/${file}: a train's unit: ${described.join(", ")}; ${Math.round(drawn)} triangles drawn; ${lamps} glowing material${lamps === 1 ? "" : "s"}.`);
+  await document.transform(meshopt({ encoder: MeshoptEncoder, level: "medium" }));
+  for (const warning of warnings) console.warn(warning);
+  return warnings;
 }
 
 /** Write each piece of traffic for the walkthrough to download after the sharp sky, removing any left from traffic that is gone. */

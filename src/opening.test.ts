@@ -98,6 +98,7 @@ function environment(start = { x: 1, y: 2, z: -2, heading: 0.5 }): Environment {
     cloths: [],
     props: [],
     traffic: [],
+    trains: [],
     escalators: [],
     doors: [],
     elevators: [],

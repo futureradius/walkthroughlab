@@ -78,6 +78,11 @@ export class Inertia implements Carrier {
     return Math.hypot(this.velocity.east, this.velocity.south);
   }
 
+  /** Stand still at once, as when set back somewhere (#49). */
+  stop() {
+    this.velocity = { east: 0, south: 0 };
+  }
+
   carry(wanted: Ground, seconds: number): Ground {
     const { speed, settingOff } = this.walking;
     const metres = { east: 0, south: 0 };

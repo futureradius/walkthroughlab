@@ -212,6 +212,15 @@ export class Steering {
     this.viewpoint = { ...this.viewpoint, ...to };
   }
 
+  /** Put the viewer at a spot, standing still and looking level, as a train does that sends them back to where they entered (#49). */
+  setBack(to: Viewpoint) {
+    this.viewpoint = { ...to };
+    this.eyes = to.floor + this.settings.walking.eyeHeight;
+    this.fall = null;
+    this.inertia.stop();
+    this.coasting.catch();
+  }
+
   /** Whether to brake a thrown view and keep the eyes from bobbing, as for reduced motion; see Accessibility. */
   set reducedMotion(reduced: boolean) {
     this.coasting.reduced = reduced;
